@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from '@tanstack/react-router'
+import { createFileRoute, Link, notFound, stripSearchParams } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { type SQL, sql } from 'drizzle-orm'
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
@@ -11,7 +11,7 @@ import { type ParkingLotRow, rowToParkingLot } from '@/server/transforms'
 
 const allLotsSearchSchema = z.object({
   // page=0/음수는 min(1) 실패 → catch(1)로 보정 (OFFSET 음수/크롤 트랩 방지)
-  page: z.number().int().min(1).catch(1),
+  page: z.number().int().min(1).catch(1).optional(),
   region: z.string().optional(),
   district: z.string().optional(),
 })
@@ -58,7 +58,7 @@ function buildAllLotsDescription(region: string | undefined, district: string | 
 
 const fetchAllLots = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => allLotsSearchSchema.parse(data))
-  .handler(async ({ data: { page, region, district } }) => {
+  .handler(async ({ data: { page = 1, region, district } }) => {
     const db = getDb()
     const offset = (page - 1) * PAGE_SIZE
     // region은 지역 label('경북') 우선 해석 — 표기 혼재('경북'/'경상북도')를 prefix OR로 커버.
@@ -118,10 +118,10 @@ const fetchAllLots = createServerFn({ method: 'GET' })
 
 export const Route = createFileRoute('/wiki/all')({
   validateSearch: (search) => allLotsSearchSchema.parse(search),
+  search: { middlewares: [stripSearchParams<z.infer<typeof allLotsSearchSchema>>({ page: 1 })] },
   loaderDeps: ({ search: { page, region, district } }) => ({ page, region, district }),
   loader: async ({ deps }) => {
     const data = await fetchAllLots({ data: deps })
-    // 색인 대상만 나열하도록 바꾸면서 전체 페이지 수가 541 → 64로 줄었다.
     // 범위 밖 page는 빈 목록을 200으로 돌려주는 soft 404가 되므로 명시적으로 404를 낸다.
     // (page=1은 결과가 없어도 유효한 "0건" 상태다.)
     if (data.page > 1 && data.lots.length === 0) throw notFound()
