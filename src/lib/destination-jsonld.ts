@@ -65,7 +65,7 @@ export function buildDestinationJsonLd(dest: Destination, lots: DestinationLot[]
 
 export function buildDestinationBreadcrumbJsonLd(dest: Destination) {
   const items = [
-    { name: '주차장 둘러보기', url: `${SITE_URL}/wiki` },
+    { name: '목적지별 주차장', url: `${SITE_URL}/near` },
     { name: `${dest.name} 근처 주차장`, url: getDestinationCanonicalUrl(dest) },
   ]
   return {

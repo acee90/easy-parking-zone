@@ -8,6 +8,7 @@
 import { createStartHandler, defaultRenderHandler } from '@tanstack/react-start/server'
 import { NodeHtmlMarkdown } from 'node-html-markdown'
 import { recordDailyStats } from './crawlers/lib/pipeline-stats'
+import { redirectLegacyMap } from './legacy-map'
 import { processScoreRecomputeMessages, type ScoreRecomputeMessage } from './queues/score-recompute'
 import {
   markSourceFilterTerminal,
@@ -112,7 +113,7 @@ function buildApiDiscoveryDocument(request: Request) {
   return {
     service: {
       name: 'easy-parking.xyz',
-      description: 'Nationwide parking difficulty map and related service discovery metadata.',
+      description: 'Nationwide parking directory and related service discovery metadata.',
     },
     docs: `${origin}/docs/api`,
     apiCatalog: `${origin}/.well-known/api-catalog`,
@@ -263,6 +264,8 @@ export function isCronTriggerAuthorized(
 export default {
   async fetch(request: Request, env: Env, _ctx: ExecutionContext) {
     const url = new URL(request.url)
+    const legacyMap = await redirectLegacyMap(request, url, env.DB)
+    if (legacyMap) return legacyMap
 
     // /__scheduled 경로로 수동 트리거
     if (

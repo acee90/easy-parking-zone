@@ -14,6 +14,7 @@ import {
   getDestinationCanonicalUrl,
 } from '@/lib/destination-jsonld'
 import { isAllDayFree } from '@/lib/parking-fee'
+import { getRegionForAddress } from '@/lib/parking-regions'
 import { parseDestinationIdFromSlug } from '@/lib/slug'
 import {
   fetchDestination,
@@ -76,13 +77,8 @@ export const Route = createFileRoute('/near/$slug')({
   notFoundComponent: () => (
     <div className="min-h-screen flex flex-col items-center justify-center gap-4">
       <h1 className="text-2xl font-bold">아직 준비되지 않은 목적지입니다</h1>
-      <p className="text-muted-foreground">지도에서 검색하면 주변 주차장을 바로 볼 수 있습니다.</p>
-      <Link
-        to="/map"
-        search={{ lotId: undefined, near: undefined }}
-        className="text-primary underline"
-      >
-        지도로 가기
+      <Link to="/near" className="text-primary underline">
+        다른 목적지 주변 주차장 찾기
       </Link>
     </div>
   ),
@@ -91,6 +87,7 @@ export const Route = createFileRoute('/near/$slug')({
 
 function DestinationPage() {
   const { dest, lots, snippets } = Route.useLoaderData()
+  const region = getRegionForAddress(dest.address) ?? getRegionForAddress(lots[0]?.lot.address)
   const easiest = pickEasiest(lots)
   const faq = buildDestinationFaq(dest, lots, easiest[0])
   const canonicalUrl = getDestinationCanonicalUrl(dest)
@@ -126,20 +123,22 @@ function DestinationPage() {
             title="위치"
             note={
               dest.source.startsWith('osm:')
-                ? '목적지 좌표 © OpenStreetMap contributors (ODbL). 주차장 핀은 지도에서 보기로 확인하세요.'
-                : '목적지 핀입니다. 주차장 핀은 지도에서 보기로 확인하세요.'
+                ? '목적지 좌표 © OpenStreetMap contributors (ODbL).'
+                : undefined
             }
           >
             <WikiMiniMap lat={dest.lat} lng={dest.lng} name={dest.name} />
-            <div className="mt-3">
-              <Link
-                to="/map"
-                search={{ lotId: undefined, near: dest.id }}
-                className="text-[13px] font-semibold text-ink underline underline-offset-2"
-              >
-                지도에서 주변 주차장 보기
-              </Link>
-            </div>
+            {region && (
+              <div className="mt-3">
+                <Link
+                  to="/wiki/region/$region"
+                  params={{ region: region.label }}
+                  className="text-[13px] font-semibold text-ink underline underline-offset-2"
+                >
+                  {region.label} 지역 주차장 보기
+                </Link>
+              </div>
+            )}
           </SectionShell>
           <DestinationSnippets posts={snippets} destName={dest.name} />
           <DestinationFaq items={faq} />

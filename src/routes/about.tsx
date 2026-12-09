@@ -40,7 +40,7 @@ function AboutPage() {
 
       <LegalSection heading="무엇을 제공하나요">
         <ul className="list-disc space-y-2 pl-5">
-          <li>전국 주차장 위치를 지도에서 한눈에 탐색</li>
+          <li>지역·목적지별 주차장 찾기와 상세 위치 확인</li>
           <li>초보 운전자 관점의 주차 난이도 점수와 방문 팁</li>
           <li>요금·운영시간·주차면 수 등 기본 정보 비교</li>
           <li>실제 블로그·영상 후기와 이용자 리뷰 모음</li>

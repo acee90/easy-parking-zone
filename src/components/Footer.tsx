@@ -41,12 +41,8 @@ export function Footer() {
             </h3>
             <ul className="space-y-1.5 text-sm text-zinc-400">
               <li>
-                <Link
-                  to="/map"
-                  search={{ lotId: undefined, near: undefined }}
-                  className="transition-colors hover:text-white hover:underline"
-                >
-                  주차장 지도
+                <Link to="/near" className="transition-colors hover:text-white hover:underline">
+                  목적지별 주차장
                 </Link>
               </li>
               <li>

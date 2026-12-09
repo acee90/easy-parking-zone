@@ -6,8 +6,8 @@ import { z } from 'zod'
 import { getDb } from '@/db'
 import { getRegionByLabel } from '@/lib/parking-regions'
 import { makeParkingSlug } from '@/lib/slug'
+import { cachedJson } from '@/server/cache-json'
 import { INDEXABLE_LOT_SQL } from '@/server/indexable-lot'
-import { type ParkingLotRow, rowToParkingLot } from '@/server/transforms'
 
 const allLotsSearchSchema = z.object({
   // page=0/음수는 min(1) 실패 → catch(1)로 보정 (OFFSET 음수/크롤 트랩 방지)
@@ -17,6 +17,7 @@ const allLotsSearchSchema = z.object({
 })
 
 const PAGE_SIZE = 100
+const PAGE_GROUP_SIZE = 10
 const SITE_BASE = 'https://easy-parking.xyz'
 
 /** 지역·페이지별 self-canonical URL. page=1은 쿼리 생략. */
@@ -67,9 +68,7 @@ const fetchAllLots = createServerFn({ method: 'GET' })
     const prefixes = regionDef ? regionDef.prefixes : region ? [region] : []
 
     // 사용자 입력은 drizzle sql 템플릿으로 파라미터 바인딩 (주입 방지 + ? 바인딩 정상화).
-    // 색인 대상만 나열한다. 이 목록이 크롤러가 lot 페이지를 찾는 유일한 경로라,
-    // 여기에 noindex lot 을 실으면 크롤 예산이 "가져가서 noindex 임을 확인"하는 데 쓰인다.
-    // sitemap 과 같은 술어를 써서 두 집합이 어긋나지 않게 한다.
+    // 사이트맵과 같은 조건으로 상세 페이지를 연결한다.
     const conditions: SQL[] = [sql.raw(INDEXABLE_LOT_SQL)]
     if (prefixes.length > 0) {
       conditions.push(
@@ -85,30 +84,29 @@ const fetchAllLots = createServerFn({ method: 'GET' })
     }
     const whereClause = sql`WHERE ${sql.join(conditions, sql` AND `)}`
 
-    const rows = await db.all(sql`
-      SELECT p.*,
-        s.final_score AS avg_score,
-        COALESCE(s.review_count, 0) AS review_count,
-        s.reliability
-      FROM parking_lots p
-      LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-      ${whereClause}
-      ORDER BY COALESCE(s.final_score, 0) DESC, p.total_spaces DESC, p.id
-      LIMIT ${PAGE_SIZE} OFFSET ${offset}
+    const loadIds = async () => {
+      const rows = await db.all<{ id: string }>(sql`
+        SELECT p.id FROM parking_lots p
+        LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
+        ${whereClause}
+        ORDER BY COALESCE(s.final_score, 0) DESC, p.total_spaces DESC, p.id
+      `)
+      return rows.map((row) => row.id)
+    }
+    // 전국 목록은 모든 페이지가 같은 정렬과 총수를 한 시간 동안 공유한다.
+    const ids =
+      region || district ? await loadIds() : await cachedJson('wiki-all-ids-v1', 3600, loadIds)
+    const pageIds = ids.slice(offset, offset + PAGE_SIZE)
+    const lots = await db.all<{ id: string; name: string; address: string }>(sql`
+      SELECT p.id, p.name, p.address
+      FROM json_each(${JSON.stringify(pageIds)}) AS page
+      JOIN parking_lots p ON p.id = page.value
+      ORDER BY page.key
     `)
 
-    // 술어가 s.ai_summary 를 참조하므로 개수 쿼리에도 같은 JOIN 이 필요하다.
-    const countRow = (await db.get(
-      sql`SELECT COUNT(*) AS count
-          FROM parking_lots p
-          LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-          ${whereClause}`,
-    )) as { count: number } | null
-    const totalCount = Number(countRow?.count ?? 0)
-
     return {
-      lots: (rows as unknown as ParkingLotRow[]).map(rowToParkingLot),
-      totalCount,
+      lots,
+      totalCount: ids.length,
       page,
       pageSize: PAGE_SIZE,
       region,
@@ -158,8 +156,15 @@ export const Route = createFileRoute('/wiki/all')({
 function AllLotsPage() {
   const { lots, totalCount, page, pageSize, region, district } = Route.useLoaderData()
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
-  const hasPrev = page > 1
-  const hasNext = page < totalPages
+  const groupStart = Math.floor((page - 1) / PAGE_GROUP_SIZE) * PAGE_GROUP_SIZE + 1
+  const pages = Array.from(
+    { length: Math.min(PAGE_GROUP_SIZE, totalPages - groupStart + 1) },
+    (_, i) => groupStart + i,
+  )
+  const groupStarts = Array.from(
+    { length: Math.ceil(totalPages / PAGE_GROUP_SIZE) },
+    (_, i) => 1 + i * PAGE_GROUP_SIZE,
+  )
   const areaLabel = buildAreaLabel(region, district)
   // head links가 SSR 직렬화되지 않아 canonical은 React 19 metadata hoisting으로 렌더.
   const canonicalUrl = buildAllLotsCanonical(region, district, page)
@@ -202,46 +207,76 @@ function AllLotsPage() {
           ))}
         </div>
 
-        {/* Pagination — 경계에선 링크 대신 비활성 span을 렌더해 page=0/초과 URL 방출 차단 */}
-        <div className="mt-8 flex items-center justify-center gap-2">
-          {hasPrev ? (
-            <Link
-              to="/wiki/all"
-              search={(prev) => ({ ...prev, page: page - 1 })}
-              aria-label="이전 페이지"
-              className="flex size-10 items-center justify-center rounded-lg bg-white transition-colors hover:bg-zinc-100 active:bg-zinc-200"
-            >
-              <ChevronLeft className="size-4" />
-            </Link>
-          ) : (
-            <span
-              aria-hidden="true"
-              className="flex size-10 cursor-not-allowed items-center justify-center rounded-lg bg-white opacity-50"
-            >
-              <ChevronLeft className="size-4" />
-            </span>
-          )}
-          <span className="text-sm font-medium">
-            {page} / {totalPages}
-          </span>
-          {hasNext ? (
-            <Link
-              to="/wiki/all"
-              search={(prev) => ({ ...prev, page: page + 1 })}
-              aria-label="다음 페이지"
-              className="flex size-10 items-center justify-center rounded-lg bg-white transition-colors hover:bg-zinc-100 active:bg-zinc-200"
-            >
-              <ChevronRight className="size-4" />
-            </Link>
-          ) : (
-            <span
-              aria-hidden="true"
-              className="flex size-10 cursor-not-allowed items-center justify-center rounded-lg bg-white opacity-50"
-            >
-              <ChevronRight className="size-4" />
-            </span>
-          )}
-        </div>
+        {totalPages > 1 && (
+          <nav aria-label="주차장 목록 페이지" className="mt-8 space-y-3 text-center">
+            <p className="text-sm text-muted-foreground">
+              {page} / {totalPages}페이지
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-1">
+              {page > 1 && (
+                <Link
+                  to="/wiki/all"
+                  search={{ region, district, page: page - 1 }}
+                  aria-label="이전 페이지"
+                  className="rounded-md p-2 hover:bg-white"
+                >
+                  <ChevronLeft className="size-4" />
+                </Link>
+              )}
+              {pages.map((n) =>
+                n === page ? (
+                  <span
+                    key={n}
+                    aria-current="page"
+                    className="min-w-8 rounded-md bg-primary p-2 text-sm font-semibold text-white"
+                  >
+                    {n}
+                  </span>
+                ) : (
+                  <Link
+                    key={n}
+                    to="/wiki/all"
+                    search={{ region, district, page: n }}
+                    aria-label={`${n}페이지`}
+                    className="min-w-8 rounded-md p-2 text-sm hover:bg-white hover:underline"
+                  >
+                    {n}
+                  </Link>
+                ),
+              )}
+              {page < totalPages && (
+                <Link
+                  to="/wiki/all"
+                  search={{ region, district, page: page + 1 }}
+                  aria-label="다음 페이지"
+                  className="rounded-md p-2 hover:bg-white"
+                >
+                  <ChevronRight className="size-4" />
+                </Link>
+              )}
+            </div>
+            {groupStarts.length > 1 && (
+              <details className="mx-auto max-w-xl rounded-md bg-white px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium text-primary">
+                  페이지 구간 선택
+                </summary>
+                <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
+                  {groupStarts.map((start) => (
+                    <li key={start}>
+                      <Link
+                        to="/wiki/all"
+                        search={{ region, district, page: start }}
+                        className="inline-block py-1 text-sm text-primary hover:underline"
+                      >
+                        {start}–{Math.min(start + PAGE_GROUP_SIZE - 1, totalPages)}페이지
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </nav>
+        )}
       </div>
     </div>
   )

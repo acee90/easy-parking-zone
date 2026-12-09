@@ -44,8 +44,8 @@ export function DestinationHero({
         aria-label="breadcrumb"
         className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
       >
-        <Link to="/wiki" className="transition-colors hover:text-foreground hover:underline">
-          둘러보기
+        <Link to="/near" className="transition-colors hover:text-foreground hover:underline">
+          목적지별 주차장
         </Link>
         <ChevronRight className="size-3 shrink-0" />
         <span className="font-medium text-foreground">{dest.name} 근처 주차장</span>

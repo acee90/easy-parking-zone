@@ -47,8 +47,10 @@ describe('sitemap lastmod', () => {
     const xml = await (await handleSitemap('/sitemap-static.xml', {} as D1Database)).text()
     expect(xml).toMatch(/\/wiki<\/loc>\s*<lastmod>2026-12-09<\/lastmod>/)
     expect(xml).toMatch(/\/wiki\/all<\/loc>\s*<lastmod>2026-12-09<\/lastmod>/)
+    expect(xml).toContain('https://easy-parking.xyz/near</loc>')
+    expect(xml).not.toContain('/map</loc>')
     expect(xml).toMatch(
-      /\/wiki\/region\/%EA%B2%BD%EA%B8%B0<\/loc>\s*<lastmod>2026-09-30<\/lastmod>/,
+      /\/wiki\/region\/%EA%B2%BD%EA%B8%B0<\/loc>\s*<lastmod>2026-12-09<\/lastmod>/,
     )
   })
 })
