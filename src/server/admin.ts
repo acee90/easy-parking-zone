@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { and, count, eq, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import { createAuth } from '@/lib/auth'
@@ -53,7 +54,8 @@ export interface SignalItem {
 
 // --- Server functions ---
 
-export const checkAdminAccess = createServerFn({ method: 'GET' }).handler(async ({ request }) => {
+export const checkAdminAccess = createServerFn({ method: 'GET' }).handler(async () => {
+  const request = getRequest()
   if (isDev) return { isAdmin: true }
 
   if (!request) return { isAdmin: false }
@@ -80,7 +82,8 @@ export const fetchSignals = createServerFn({ method: 'GET' })
       limit?: number
     }) => input,
   )
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -187,7 +190,8 @@ export const fetchSignals = createServerFn({ method: 'GET' })
 
 export const tagSignal = createServerFn({ method: 'POST' })
   .inputValidator((input: { signalId: number; humanScore: number | null }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -202,7 +206,8 @@ export const tagSignal = createServerFn({ method: 'POST' })
 
 export const removeLotFromSignal = createServerFn({ method: 'POST' })
   .inputValidator((input: { signalId: number; parkingLotId: string }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -221,7 +226,8 @@ export const removeLotFromSignal = createServerFn({ method: 'POST' })
 
 export const addLotToSignal = createServerFn({ method: 'POST' })
   .inputValidator((input: { signalId: number; parkingLotId: string }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -248,7 +254,8 @@ export const addLotToSignal = createServerFn({ method: 'POST' })
 
 export const searchParkingLots = createServerFn({ method: 'GET' })
   .inputValidator((input: { query: string }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -287,7 +294,8 @@ export interface AdminReviewItem {
 /** 리뷰 목록 — 동적 WHERE + 복합 JOIN으로 raw SQL 유지 */
 export const fetchRecentReviews = createServerFn({ method: 'GET' })
   .inputValidator((input: { page?: number; limit?: number; source?: ReviewSource }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -347,7 +355,8 @@ export const fetchRecentReviews = createServerFn({ method: 'GET' })
     return { items, total, page, limit }
   })
 
-export const fetchReviewStats = createServerFn({ method: 'GET' }).handler(async ({ request }) => {
+export const fetchReviewStats = createServerFn({ method: 'GET' }).handler(async () => {
+  const request = getRequest()
   if (!request) throw new Error('서버 요청 필요')
   await requireAdmin(request)
 
@@ -369,7 +378,8 @@ export const fetchReviewStats = createServerFn({ method: 'GET' }).handler(async 
 
 export const adminDeleteReview = createServerFn({ method: 'POST' })
   .inputValidator((input: { reviewId: number }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -406,7 +416,8 @@ export interface WebSourceItem {
 /** 웹 소스 목록 — 동적 WHERE로 raw SQL 유지 */
 export const fetchWebSources = createServerFn({ method: 'GET' })
   .inputValidator((input: { page?: number; limit?: number; source?: WebSourceType }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -469,27 +480,27 @@ export const fetchWebSources = createServerFn({ method: 'GET' })
     return { items, total, page, limit }
   })
 
-export const fetchWebSourceStats = createServerFn({ method: 'GET' }).handler(
-  async ({ request }) => {
-    if (!request) throw new Error('서버 요청 필요')
-    await requireAdmin(request)
+export const fetchWebSourceStats = createServerFn({ method: 'GET' }).handler(async () => {
+  const request = getRequest()
+  if (!request) throw new Error('서버 요청 필요')
+  await requireAdmin(request)
 
-    const db = getDb()
-    const rows = await db.all(sql`SELECT source, COUNT(*) as cnt FROM web_sources GROUP BY source`)
+  const db = getDb()
+  const rows = await db.all(sql`SELECT source, COUNT(*) as cnt FROM web_sources GROUP BY source`)
 
-    const counts: Record<string, number> = {}
-    let total = 0
-    for (const r of rows as unknown as { source: string; cnt: number }[]) {
-      counts[r.source] = r.cnt
-      total += r.cnt
-    }
-    return { total, counts }
-  },
-)
+  const counts: Record<string, number> = {}
+  let total = 0
+  for (const r of rows as unknown as { source: string; cnt: number }[]) {
+    counts[r.source] = r.cnt
+    total += r.cnt
+  }
+  return { total, counts }
+})
 
 export const adminDeleteWebSource = createServerFn({ method: 'POST' })
   .inputValidator((input: { id: number }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -518,7 +529,8 @@ export interface UnmatchedItem {
 /** POI 매칭 실패 목록 — 동적 WHERE + LEFT JOIN으로 raw SQL 유지 */
 export const fetchUnmatched = createServerFn({ method: 'GET' })
   .inputValidator((input: { status?: UnmatchedStatus; page?: number; limit?: number }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -576,29 +588,29 @@ export const fetchUnmatched = createServerFn({ method: 'GET' })
     return { items, total, page, limit }
   })
 
-export const fetchUnmatchedStats = createServerFn({ method: 'GET' }).handler(
-  async ({ request }) => {
-    if (!request) throw new Error('서버 요청 필요')
-    await requireAdmin(request)
+export const fetchUnmatchedStats = createServerFn({ method: 'GET' }).handler(async () => {
+  const request = getRequest()
+  if (!request) throw new Error('서버 요청 필요')
+  await requireAdmin(request)
 
-    const db = getDb()
-    const stats = await db
-      .select({
-        total: count(),
-        pending: sql<number>`SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END)`,
-        resolved: sql<number>`SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END)`,
-        ignored: sql<number>`SUM(CASE WHEN status = 'ignored' THEN 1 ELSE 0 END)`,
-      })
-      .from(schema.poiUnmatched)
-      .get()
+  const db = getDb()
+  const stats = await db
+    .select({
+      total: count(),
+      pending: sql<number>`SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END)`,
+      resolved: sql<number>`SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END)`,
+      ignored: sql<number>`SUM(CASE WHEN status = 'ignored' THEN 1 ELSE 0 END)`,
+    })
+    .from(schema.poiUnmatched)
+    .get()
 
-    return stats ?? { total: 0, pending: 0, resolved: 0, ignored: 0 }
-  },
-)
+  return stats ?? { total: 0, pending: 0, resolved: 0, ignored: 0 }
+})
 
 export const resolveUnmatched = createServerFn({ method: 'POST' })
   .inputValidator((input: { id: number; parkingLotId: string }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -617,7 +629,8 @@ export const resolveUnmatched = createServerFn({ method: 'POST' })
 
 export const ignoreUnmatched = createServerFn({ method: 'POST' })
   .inputValidator((input: { id: number }) => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -630,7 +643,8 @@ export const ignoreUnmatched = createServerFn({ method: 'POST' })
     return { ok: true }
   })
 
-export const fetchSignalStats = createServerFn({ method: 'GET' }).handler(async ({ request }) => {
+export const fetchSignalStats = createServerFn({ method: 'GET' }).handler(async () => {
+  const request = getRequest()
   if (!request) throw new Error('서버 요청 필요')
   await requireAdmin(request)
 
