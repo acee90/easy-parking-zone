@@ -1,19 +1,10 @@
-import {
-  createRootRoute,
-  HeadContent,
-  Outlet,
-  Scripts,
-  useMatches,
-  useNavigate,
-} from '@tanstack/react-router'
-import { useCallback, useEffect } from 'react'
+import { createRootRoute, HeadContent, Outlet, Scripts, useMatches } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { Toaster } from 'sonner'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { RevisitPrompt } from '@/components/RevisitPrompt'
-import { makeParkingSlug } from '@/lib/slug'
 import { fetchSiteStats } from '@/server/parking'
-import type { ParkingLot } from '@/types/parking'
 
 import appCss from '../styles.css?url'
 
@@ -48,7 +39,7 @@ export const Route = createRootRoute({
       {
         name: 'keywords',
         content:
-          '쉽주, 쉬운주차장, 주차 난이도, 주차장 지도, 주차장 요금, 주차장 운영시간, 초보운전 주차, 전국 주차장 정보',
+          '쉽주, 쉬운주차장, 주차 난이도, 역 주변 주차장, 주차장 요금, 주차장 운영시간, 초보운전 주차, 전국 주차장 정보',
       },
       {
         name: 'theme-color',
@@ -142,35 +133,21 @@ function RootComponent() {
   }, [])
 
   const siteStats = Route.useLoaderData()
-  const navigate = useNavigate()
   // 현재 라우트 경로로 active 탭 결정
   const matches = useMatches()
   const lastMatch = matches[matches.length - 1]
-  const active = lastMatch?.fullPath?.startsWith('/wiki') ? ('wiki' as const) : ('home' as const)
-  const isMap = lastMatch?.fullPath === '/map'
-  const isAdmin = lastMatch?.fullPath?.startsWith('/admin') ?? false
-  const showFooter = !isMap && !isAdmin
-  const handleWikiSearchSelect = useCallback(
-    (lot: ParkingLot) => {
-      navigate({
-        to: '/wiki/$slug',
-        params: { slug: makeParkingSlug(lot.name, lot.id) },
-      })
-    },
-    [navigate],
-  )
-
+  const path = lastMatch?.fullPath ?? '/'
+  const active = path.startsWith('/near') ? 'near' : path.startsWith('/wiki') ? 'wiki' : 'home'
+  const isAdmin = path.startsWith('/admin')
   return (
     <>
-      {!isMap && (
-        <Header
-          active={active}
-          onSearchSelect={active === 'wiki' ? handleWikiSearchSelect : undefined}
-          siteStats={siteStats}
-        />
-      )}
+      <Header
+        active={active}
+        showSearch={path === '/' || active !== 'home'}
+        siteStats={siteStats}
+      />
       <Outlet />
-      {showFooter && <Footer />}
+      {!isAdmin && <Footer />}
       {/* 지난번 길찾기로 떠난 주차장이 있으면 한 번 별점을 묻는다 (A-6) */}
       {!isAdmin && <RevisitPrompt />}
     </>

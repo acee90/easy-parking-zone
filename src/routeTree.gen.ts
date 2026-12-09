@@ -12,12 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TestDesignsRouteImport } from './routes/test-designs'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as MapRouteImport } from './routes/map'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WikiIndexRouteImport } from './routes/wiki/index'
+import { Route as NearIndexRouteImport } from './routes/near/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as WikiAllRouteImport } from './routes/wiki/all'
 import { Route as WikiSlugRouteImport } from './routes/wiki/$slug'
@@ -52,11 +52,6 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MapRoute = MapRouteImport.update({
-  id: '/map',
-  path: '/map',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -80,6 +75,11 @@ const IndexRoute = IndexRouteImport.update({
 const WikiIndexRoute = WikiIndexRouteImport.update({
   id: '/wiki/',
   path: '/wiki/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NearIndexRoute = NearIndexRouteImport.update({
+  id: '/near/',
+  path: '/near/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -180,7 +180,6 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/contact': typeof ContactRoute
-  '/map': typeof MapRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/test-designs': typeof TestDesignsRoute
@@ -194,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/wiki/$slug': typeof WikiSlugRouteWithChildren
   '/wiki/all': typeof WikiAllRoute
   '/admin/': typeof AdminIndexRoute
+  '/near/': typeof NearIndexRoute
   '/wiki/': typeof WikiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/event/halfprice-travel/$slug': typeof EventHalfpriceTravelSlugRoute
@@ -208,7 +208,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
-  '/map': typeof MapRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/test-designs': typeof TestDesignsRoute
@@ -221,6 +220,7 @@ export interface FileRoutesByTo {
   '/near/$slug': typeof NearSlugRoute
   '/wiki/all': typeof WikiAllRoute
   '/admin': typeof AdminIndexRoute
+  '/near': typeof NearIndexRoute
   '/wiki': typeof WikiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/event/halfprice-travel/$slug': typeof EventHalfpriceTravelSlugRoute
@@ -237,7 +237,6 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/contact': typeof ContactRoute
-  '/map': typeof MapRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/test-designs': typeof TestDesignsRoute
@@ -251,6 +250,7 @@ export interface FileRoutesById {
   '/wiki/$slug': typeof WikiSlugRouteWithChildren
   '/wiki/all': typeof WikiAllRoute
   '/admin/': typeof AdminIndexRoute
+  '/near/': typeof NearIndexRoute
   '/wiki/': typeof WikiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/event/halfprice-travel/$slug': typeof EventHalfpriceTravelSlugRoute
@@ -268,7 +268,6 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/contact'
-    | '/map'
     | '/privacy'
     | '/terms'
     | '/test-designs'
@@ -282,6 +281,7 @@ export interface FileRouteTypes {
     | '/wiki/$slug'
     | '/wiki/all'
     | '/admin/'
+    | '/near/'
     | '/wiki/'
     | '/api/auth/$'
     | '/event/halfprice-travel/$slug'
@@ -296,7 +296,6 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/contact'
-    | '/map'
     | '/privacy'
     | '/terms'
     | '/test-designs'
@@ -309,6 +308,7 @@ export interface FileRouteTypes {
     | '/near/$slug'
     | '/wiki/all'
     | '/admin'
+    | '/near'
     | '/wiki'
     | '/api/auth/$'
     | '/event/halfprice-travel/$slug'
@@ -324,7 +324,6 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/contact'
-    | '/map'
     | '/privacy'
     | '/terms'
     | '/test-designs'
@@ -338,6 +337,7 @@ export interface FileRouteTypes {
     | '/wiki/$slug'
     | '/wiki/all'
     | '/admin/'
+    | '/near/'
     | '/wiki/'
     | '/api/auth/$'
     | '/event/halfprice-travel/$slug'
@@ -354,7 +354,6 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   ContactRoute: typeof ContactRoute
-  MapRoute: typeof MapRoute
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
   TestDesignsRoute: typeof TestDesignsRoute
@@ -362,6 +361,7 @@ export interface RootRouteChildren {
   NearSlugRoute: typeof NearSlugRoute
   WikiSlugRoute: typeof WikiSlugRouteWithChildren
   WikiAllRoute: typeof WikiAllRoute
+  NearIndexRoute: typeof NearIndexRoute
   WikiIndexRoute: typeof WikiIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   EventHalfpriceTravelSlugRoute: typeof EventHalfpriceTravelSlugRoute
@@ -390,13 +390,6 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/map': {
-      id: '/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof MapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -432,6 +425,13 @@ declare module '@tanstack/react-router' {
       path: '/wiki'
       fullPath: '/wiki/'
       preLoaderRoute: typeof WikiIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/near/': {
+      id: '/near/'
+      path: '/near'
+      fullPath: '/near/'
+      preLoaderRoute: typeof NearIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -606,7 +606,6 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   ContactRoute: ContactRoute,
-  MapRoute: MapRoute,
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,
   TestDesignsRoute: TestDesignsRoute,
@@ -614,6 +613,7 @@ const rootRouteChildren: RootRouteChildren = {
   NearSlugRoute: NearSlugRoute,
   WikiSlugRoute: WikiSlugRouteWithChildren,
   WikiAllRoute: WikiAllRoute,
+  NearIndexRoute: NearIndexRoute,
   WikiIndexRoute: WikiIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   EventHalfpriceTravelSlugRoute: EventHalfpriceTravelSlugRoute,

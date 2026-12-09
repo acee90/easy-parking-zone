@@ -17,6 +17,7 @@ import type {
   DestinationLot,
   DestinationSummary,
 } from '@/types/parking'
+import { cachedJson } from './cache-json'
 import { ALL_DAY_FREE_SQL } from './parking-price-sql'
 import {
   type BlogPostRow,
@@ -130,6 +131,7 @@ interface SummaryRow {
   lot_count: number
   free_count: number
   nearest_address: string | null
+  address: string | null
 }
 
 function rowToSummary(r: SummaryRow): DestinationSummary {
@@ -142,7 +144,8 @@ function rowToSummary(r: SummaryRow): DestinationSummary {
       : 'tourist') as Destination['category'],
     lotCount: r.lot_count,
     freeCount: r.free_count,
-    region: getRegionForAddress(r.nearest_address)?.label ?? null,
+    region:
+      (getRegionForAddress(r.address) ?? getRegionForAddress(r.nearest_address))?.label ?? null,
   }
 }
 
@@ -162,7 +165,7 @@ export const searchDestinations = createServerFn({ method: 'GET' })
     const db = getDb()
     const like = `%${core}%`
     const rows = await db.all(
-      sql`SELECT d.id, d.name, d.slug, d.category, d.lot_count, ${currentFreeCount} AS free_count,
+      sql`SELECT d.id, d.name, d.slug, d.category, d.address, d.lot_count, ${currentFreeCount} AS free_count,
             (SELECT p.address FROM destination_lots dl JOIN parking_lots p ON p.id = dl.parking_lot_id
               WHERE dl.destination_id = d.id ORDER BY dl.rank LIMIT 1) AS nearest_address
           FROM destinations d
@@ -178,14 +181,16 @@ export const searchDestinations = createServerFn({ method: 'GET' })
 /** /near 목록 페이지. 발행된 전부 (수백 건 규모라 페이지네이션 없음) */
 export const fetchDestinationIndex = createServerFn({ method: 'GET' }).handler(
   async (): Promise<DestinationSummary[]> => {
-    const db = getDb()
-    const rows = await db.all(
-      sql`SELECT d.id, d.name, d.slug, d.category, d.lot_count, ${currentFreeCount} AS free_count,
+    return cachedJson('destination-directory-v1', 3600, async () => {
+      const db = getDb()
+      const rows = await db.all(
+        sql`SELECT d.id, d.name, d.slug, d.category, d.address, d.lot_count, ${currentFreeCount} AS free_count,
             (SELECT p.address FROM destination_lots dl JOIN parking_lots p ON p.id = dl.parking_lot_id
               WHERE dl.destination_id = d.id ORDER BY dl.rank LIMIT 1) AS nearest_address
           FROM destinations d
-          ORDER BY d.lot_count DESC, d.name ASC`,
-    )
-    return (rows as unknown as SummaryRow[]).map(rowToSummary)
+          ORDER BY d.lot_count DESC, d.name ASC, d.id ASC`,
+      )
+      return (rows as unknown as SummaryRow[]).map(rowToSummary)
+    })
   },
 )

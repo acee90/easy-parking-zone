@@ -1,24 +1,10 @@
-import { createFileRoute, Link, redirect } from '@tanstack/react-router'
-import { ArrowRight, Compass, MapPinned } from 'lucide-react'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { ArrowRight, Compass, MapPin } from 'lucide-react'
 import { PopularDestinations } from '@/components/near/PopularDestinations'
 import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
 import { PARKING_REGIONS } from '@/lib/parking-regions'
 
 export const Route = createFileRoute('/')({
-  validateSearch: (search: Record<string, unknown>) => ({
-    lotId: typeof search.lotId === 'string' ? search.lotId : undefined,
-    near:
-      typeof search.near === 'string' && /^D-\d{1,8}$/.test(search.near) ? search.near : undefined,
-  }),
-  beforeLoad: ({ search }) => {
-    if (search.lotId || search.near) {
-      throw redirect({
-        to: '/map',
-        search: { lotId: search.lotId, near: search.near },
-        statusCode: 301,
-      })
-    }
-  },
   head: () => ({
     links: [{ rel: 'canonical', href: 'https://easy-parking.xyz/' }],
   }),
@@ -41,12 +27,11 @@ function HomePage() {
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link
-              to="/map"
-              search={{ lotId: undefined, near: undefined }}
+              to="/near"
               className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary/90"
             >
-              <MapPinned className="size-4" />
-              지도에서 주변 주차장 찾기
+              <MapPin className="size-4" />
+              목적지별 주차장 찾기
             </Link>
             <Link
               to="/wiki"
@@ -95,7 +80,7 @@ function HomePage() {
             쉬운주차장에서 확인할 수 있는 것
           </h2>
           <div className="mt-4 grid gap-4 text-sm leading-6 text-ink-2 md:grid-cols-3">
-            <p>지도에서 주변 주차장의 위치를 찾고 후보를 비교할 수 있습니다.</p>
+            <p>목적지에서 가까운 주차장의 거리와 요금을 비교할 수 있습니다.</p>
             <p>주차장 페이지에서 요금, 운영시간, 진입 정보와 이용 후기를 확인할 수 있습니다.</p>
             <p>공식 안내를 확인한 주차장은 할인 조건과 방문 전 유의사항을 따로 정리합니다.</p>
           </div>

@@ -17,7 +17,6 @@
  */
 
 import { PARKING_REGIONS } from '@/lib/parking-regions'
-import { POPULAR_DESTINATIONS } from '@/lib/popular-destinations'
 import { makeParkingSlug } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import { INDEXABLE_LOT_SQL } from './indexable-lot'
@@ -28,7 +27,8 @@ const BASE = 'https://easy-parking.xyz'
 const STATIC_LASTMOD = '2026-08-03'
 const HOME_LASTMOD = '2026-12-09'
 const WIKI_ALL_LASTMOD = '2026-12-09'
-const REGION_HUB_LASTMOD = '2026-09-30'
+const REGION_HUB_LASTMOD = '2026-12-09'
+const DESTINATION_LINKS_LASTMOD = '2026-12-09'
 
 /** ISO datetime 또는 date string에서 YYYY-MM-DD만 추출. null/invalid면 fallback. */
 function toLastmodDate(raw: string | null | undefined, fallback: string): string {
@@ -44,6 +44,11 @@ function xmlResponse(xml: string): Response {
       'Cache-Control': 'public, max-age=3600',
     },
   })
+}
+
+function destinationLastmod(updatedAt: string | null | undefined): string {
+  const date = toLastmodDate(updatedAt, DESTINATION_LINKS_LASTMOD)
+  return date > DESTINATION_LINKS_LASTMOD ? date : DESTINATION_LINKS_LASTMOD
 }
 
 /**
@@ -105,7 +110,7 @@ async function sitemapIndex(db: D1Database): Promise<Response> {
     xml += `
   <sitemap>
     <loc>${BASE}/sitemap-near.xml</loc>
-    <lastmod>${toLastmodDate(near?.m, STATIC_LASTMOD)}</lastmod>
+    <lastmod>${destinationLastmod(near?.m)}</lastmod>
   </sitemap>`
   }
 
@@ -127,7 +132,7 @@ async function sitemapNear(db: D1Database): Promise<Response> {
     .map(
       (r) => `  <url>
     <loc>${BASE}/near/${encodeURI(r.slug)}</loc>
-    <lastmod>${toLastmodDate(r.updated_at, STATIC_LASTMOD)}</lastmod>
+    <lastmod>${destinationLastmod(r.updated_at)}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`,
@@ -201,13 +206,18 @@ function staticUrlEntries(): string {
     <lastmod>${WIKI_ALL_LASTMOD}</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>${BASE}/near</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
   </url>`
 
   // 지역 허브: /wiki/region/<label>. 인코딩은 region.$region.tsx의 canonical과 일치.
   const regionEntries = PARKING_REGIONS.map(
     (region) => `  <url>
     <loc>${BASE}/wiki/region/${encodeURIComponent(region.label)}</loc>
-    <lastmod>${POPULAR_DESTINATIONS.some((d) => d.region === region.label) ? HOME_LASTMOD : REGION_HUB_LASTMOD}</lastmod>
+    <lastmod>${REGION_HUB_LASTMOD}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>`,

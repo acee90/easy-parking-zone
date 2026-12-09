@@ -17,6 +17,7 @@ const allLotsSearchSchema = z.object({
 })
 
 const PAGE_SIZE = 100
+const PAGE_GROUP_SIZE = 10
 const SITE_BASE = 'https://easy-parking.xyz'
 
 /** 지역·페이지별 self-canonical URL. page=1은 쿼리 생략. */
@@ -158,8 +159,15 @@ export const Route = createFileRoute('/wiki/all')({
 function AllLotsPage() {
   const { lots, totalCount, page, pageSize, region, district } = Route.useLoaderData()
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
-  const hasPrev = page > 1
-  const hasNext = page < totalPages
+  const groupStart = Math.floor((page - 1) / PAGE_GROUP_SIZE) * PAGE_GROUP_SIZE + 1
+  const pages = Array.from(
+    { length: Math.min(PAGE_GROUP_SIZE, totalPages - groupStart + 1) },
+    (_, i) => groupStart + i,
+  )
+  const groupStarts = Array.from(
+    { length: Math.ceil(totalPages / PAGE_GROUP_SIZE) },
+    (_, i) => 1 + i * PAGE_GROUP_SIZE,
+  )
   const areaLabel = buildAreaLabel(region, district)
   // head links가 SSR 직렬화되지 않아 canonical은 React 19 metadata hoisting으로 렌더.
   const canonicalUrl = buildAllLotsCanonical(region, district, page)
@@ -202,46 +210,76 @@ function AllLotsPage() {
           ))}
         </div>
 
-        {/* Pagination — 경계에선 링크 대신 비활성 span을 렌더해 page=0/초과 URL 방출 차단 */}
-        <div className="mt-8 flex items-center justify-center gap-2">
-          {hasPrev ? (
-            <Link
-              to="/wiki/all"
-              search={(prev) => ({ ...prev, page: page - 1 })}
-              aria-label="이전 페이지"
-              className="flex size-10 items-center justify-center rounded-lg bg-white transition-colors hover:bg-zinc-100 active:bg-zinc-200"
-            >
-              <ChevronLeft className="size-4" />
-            </Link>
-          ) : (
-            <span
-              aria-hidden="true"
-              className="flex size-10 cursor-not-allowed items-center justify-center rounded-lg bg-white opacity-50"
-            >
-              <ChevronLeft className="size-4" />
-            </span>
-          )}
-          <span className="text-sm font-medium">
-            {page} / {totalPages}
-          </span>
-          {hasNext ? (
-            <Link
-              to="/wiki/all"
-              search={(prev) => ({ ...prev, page: page + 1 })}
-              aria-label="다음 페이지"
-              className="flex size-10 items-center justify-center rounded-lg bg-white transition-colors hover:bg-zinc-100 active:bg-zinc-200"
-            >
-              <ChevronRight className="size-4" />
-            </Link>
-          ) : (
-            <span
-              aria-hidden="true"
-              className="flex size-10 cursor-not-allowed items-center justify-center rounded-lg bg-white opacity-50"
-            >
-              <ChevronRight className="size-4" />
-            </span>
-          )}
-        </div>
+        {totalPages > 1 && (
+          <nav aria-label="주차장 목록 페이지" className="mt-8 space-y-3 text-center">
+            <p className="text-sm text-muted-foreground">
+              {page} / {totalPages}페이지
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-1">
+              {page > 1 && (
+                <Link
+                  to="/wiki/all"
+                  search={{ region, district, page: page - 1 }}
+                  aria-label="이전 페이지"
+                  className="rounded-md p-2 hover:bg-white"
+                >
+                  <ChevronLeft className="size-4" />
+                </Link>
+              )}
+              {pages.map((n) =>
+                n === page ? (
+                  <span
+                    key={n}
+                    aria-current="page"
+                    className="min-w-8 rounded-md bg-primary p-2 text-sm font-semibold text-white"
+                  >
+                    {n}
+                  </span>
+                ) : (
+                  <Link
+                    key={n}
+                    to="/wiki/all"
+                    search={{ region, district, page: n }}
+                    aria-label={`${n}페이지`}
+                    className="min-w-8 rounded-md p-2 text-sm hover:bg-white hover:underline"
+                  >
+                    {n}
+                  </Link>
+                ),
+              )}
+              {page < totalPages && (
+                <Link
+                  to="/wiki/all"
+                  search={{ region, district, page: page + 1 }}
+                  aria-label="다음 페이지"
+                  className="rounded-md p-2 hover:bg-white"
+                >
+                  <ChevronRight className="size-4" />
+                </Link>
+              )}
+            </div>
+            {groupStarts.length > 1 && (
+              <details className="mx-auto max-w-xl rounded-md bg-white px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium text-primary">
+                  페이지 구간 선택
+                </summary>
+                <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
+                  {groupStarts.map((start) => (
+                    <li key={start}>
+                      <Link
+                        to="/wiki/all"
+                        search={{ region, district, page: start }}
+                        className="inline-block py-1 text-sm text-primary hover:underline"
+                      >
+                        {start}–{Math.min(start + PAGE_GROUP_SIZE - 1, totalPages)}페이지
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </nav>
+        )}
       </div>
     </div>
   )

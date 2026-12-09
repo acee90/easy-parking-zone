@@ -1,9 +1,8 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, Compass, LogIn, LogOut, Map as MapIcon } from 'lucide-react'
+import { ChevronDown, Compass, LogIn, LogOut, MapPin } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { SearchBar } from '@/components/SearchBar'
 import { authClient } from '@/lib/auth-client'
-import type { ParkingLot } from '@/types/parking'
 
 interface SiteStats {
   parkingLots: number
@@ -12,9 +11,8 @@ interface SiteStats {
 }
 
 interface HeaderProps {
-  active?: 'home' | 'map' | 'wiki'
-  onSearchSelect?: (lot: ParkingLot) => void
-  onPlaceSelect?: (coords: { lat: number; lng: number }) => void
+  active?: 'home' | 'near' | 'wiki'
+  showSearch?: boolean
   siteStats?: SiteStats
 }
 
@@ -125,36 +123,28 @@ const navItemBase =
 const navActive = `${navItemBase} bg-gray-100 text-foreground`
 const navInactive = `${navItemBase} text-muted-foreground hover:text-foreground hover:bg-gray-50`
 
-export function Header({ active = 'home', onSearchSelect, onPlaceSelect, siteStats }: HeaderProps) {
+export function Header({ active = 'home', showSearch, siteStats }: HeaderProps) {
   const { data: session } = authClient.useSession()
   const [showLogin, setShowLogin] = useState(false)
 
   return (
     <>
       <header className="z-30 flex h-[52px] shrink-0 items-center gap-2 sm:gap-3 border-b bg-white px-3 sm:px-4">
-        <Link
-          to="/"
-          search={{ lotId: undefined, near: undefined }}
-          className="flex items-center gap-2 shrink-0"
-        >
+        <Link to="/" aria-label="쉬운주차장 홈" className="flex items-center gap-2 shrink-0">
           <img src="/IMG_5843.PNG" alt="" className="size-7 rounded-md" />
           <span className="font-bold text-base hidden sm:inline">쉬운주차장</span>
         </Link>
         <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          <Link
-            to="/map"
-            search={{ lotId: undefined, near: undefined }}
-            className={active === 'map' ? navActive : navInactive}
-          >
-            <MapIcon className="size-3.5" />
-            지도
+          <Link to="/near" className={active === 'near' ? navActive : navInactive}>
+            <MapPin className="size-3.5" />
+            목적지별
           </Link>
           <Link to="/wiki" className={active === 'wiki' ? navActive : navInactive}>
             <Compass className="size-3.5" />
             둘러보기
           </Link>
         </nav>
-        {onSearchSelect && <SearchBar onSelect={onSearchSelect} onPlaceSelect={onPlaceSelect} />}
+        {showSearch && <SearchBar />}
         {siteStats && (
           <div className="hidden md:flex items-center gap-3 text-xs text-muted-foreground shrink-0">
             <span className="w-px h-4 bg-border" />
