@@ -1,4 +1,5 @@
 import { SectionShell } from '@/components/wiki/SectionShell'
+import { isAllDayFree } from '@/lib/parking-fee'
 import type { Destination, DestinationLot } from '@/types/parking'
 
 export interface DestinationFaqItem {
@@ -21,7 +22,7 @@ export function buildDestinationFaq(
 
   if (dest.freeCount > 0) {
     const names = lots
-      .filter((dl) => dl.lot.pricing.isFree)
+      .filter((dl) => isAllDayFree(dl.lot.pricing))
       .slice(0, 3)
       .map((dl) => dl.lot.name)
     items.push({

@@ -2,6 +2,15 @@ import type { ParkingLot } from '@/types/parking'
 
 type Pricing = ParkingLot['pricing']
 
+/** 무료 플래그와 유료 요금표가 충돌하면 종일 무료 목록에서 제외한다. */
+export function isAllDayFree(
+  pricing: Pick<Pricing, 'isFree' | 'baseFee' | 'extraFee' | 'dailyMax'>,
+): boolean {
+  return (
+    pricing.isFree && !(pricing.baseFee > 0 || pricing.extraFee > 0 || (pricing.dailyMax ?? 0) > 0)
+  )
+}
+
 /** 도보 속도(m/분). 경쟁사 관측치(약 75)보다 보수적으로 잡아 과소 안내를 피한다. */
 const WALK_METERS_PER_MINUTE = 67
 
@@ -22,8 +31,7 @@ export function estimateFee(pricing: Pricing, minutes: number): number | null {
   // 이때 0원이라고 단언하면 사람이 돈을 준비하지 않고 갔다가 낭패를 본다.
   // 무료 플래그만 있고 요금표가 없을 때만 0원으로 답하고, 둘 다 있으면 "모름"으로 남긴다.
   if (pricing.isFree) {
-    const hasFeeTable = pricing.baseFee > 0 || pricing.extraFee > 0
-    return hasFeeTable ? null : 0
+    return isAllDayFree(pricing) ? 0 : null
   }
 
   const { baseTime, baseFee, extraTime, extraFee, dailyMax } = pricing
@@ -52,7 +60,7 @@ function capDaily(fee: number, dailyMax: number | undefined): number {
 /** 이 주차장에서 요금 계산기를 켤 수 있는가 */
 export function canEstimateFee(pricing: Pricing): boolean {
   // 무료 플래그와 요금표가 동시에 있으면 어느 쪽이 맞는지 알 수 없다 → 계산기를 아예 숨긴다
-  if (pricing.isFree) return !(pricing.baseFee > 0 || pricing.extraFee > 0)
+  if (pricing.isFree) return isAllDayFree(pricing)
   return pricing.baseTime > 0 && pricing.extraTime > 0 && pricing.extraFee > 0
 }
 

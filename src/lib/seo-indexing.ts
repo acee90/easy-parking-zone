@@ -1,4 +1,8 @@
+import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
+
+export const MIN_EDITORIAL_LENGTH = 10
+export const MIN_DETAIL_SIGNALS = 3
 
 export interface ParkingTabCounts {
   reviews: number
@@ -10,7 +14,7 @@ function hasText(value: string | undefined | null) {
   return Boolean(value?.trim())
 }
 
-function hasMeaningfulText(value: string | undefined | null, minLength = 10) {
+function hasMeaningfulText(value: string | undefined | null, minLength = MIN_EDITORIAL_LENGTH) {
   return (value?.trim().length ?? 0) >= minLength
 }
 
@@ -83,7 +87,7 @@ export function shouldIndexParkingDetail(lot: ParkingLot, tabCounts: ParkingTabC
   const externalContentCount = tabCounts ? tabCounts.blog + tabCounts.reviews + tabCounts.media : 0
 
   if (externalContentCount > 0) return true
-  if (hasParkingDetailEditorialContent(lot)) return true
+  if (getVerifiedParkingGuide(lot.id) || hasParkingDetailEditorialContent(lot)) return true
 
-  return getParkingDetailSeoSignalCount(lot) >= 3
+  return getParkingDetailSeoSignalCount(lot) >= MIN_DETAIL_SIGNALS
 }

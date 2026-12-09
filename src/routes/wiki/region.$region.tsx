@@ -2,11 +2,13 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { sql } from 'drizzle-orm'
 import { ChevronRight, MapPin } from 'lucide-react'
+import { PopularDestinations } from '@/components/near/PopularDestinations'
 import { RankingSection } from '@/components/wiki/RankingSection'
 import { getDb } from '@/db'
 import { getRegionByLabel, type ParkingRegion } from '@/lib/parking-regions'
 import { cachedJson } from '@/server/cache-json'
 import { curateLots } from '@/server/lot-name-quality'
+import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
 import {
   computeRegionStats,
   ENRICHED_REGIONS,
@@ -65,7 +67,7 @@ const fetchRegionHub = createServerFn({ method: 'GET' })
     const region = getRegionByLabel(regionLabel)
     if (!region) throw notFound()
     // 캐시 없이 TTFB 중앙 1.46s 였다 (09-14, 17개). 순위·집계는 크론 주기로만 바뀐다
-    return cachedJson(`region-hub-v1/${encodeURIComponent(region.label)}`, 3600, () =>
+    return cachedJson(`region-hub-v2/${encodeURIComponent(region.label)}`, 3600, () =>
       loadRegionHub(region),
     )
   })
@@ -139,7 +141,7 @@ async function loadRegionHub(region: ParkingRegion) {
       `${LOT_SELECT}
         FROM parking_lots p
         LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-        WHERE (${regionWhere}) AND p.is_free = 1
+        WHERE (${regionWhere}) AND ${ALL_DAY_FREE_SQL}
           AND (
             p.total_spaces >= 100
             OR p.curation_reason IS NOT NULL
@@ -277,6 +279,7 @@ function RegionHubPage() {
           </p>
         </section>
 
+        <PopularDestinations region={label} />
         {stats && <RegionStatsSection label={label} stats={stats} />}
 
         {districts.length > 0 && (

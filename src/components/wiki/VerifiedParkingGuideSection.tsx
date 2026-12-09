@@ -46,6 +46,7 @@ export function VerifiedParkingGuideSection({ guide }: { guide: VerifiedParkingG
         <table className="w-full text-left text-sm tabular-nums">
           <caption className="mb-2 text-left text-xs text-muted-foreground">
             할인 미적용 예상 요금 · 같은 날 입출차 기준
+            {guide.estimateBasis && ` · ${guide.estimateBasis}`}
           </caption>
           <thead>
             <tr className="border-b border-zinc-200">

@@ -51,9 +51,8 @@ export function generateFaqItems(lot: ParkingLot, relatedLots: ParkingLot[]): Fa
 function buildPricingAnswer(lot: ParkingLot): string | null {
   const guide = getVerifiedParkingGuide(lot.id)
   if (guide) return `${guide.summary} ${guide.source.label} (${guide.checkedAt} 확인) 기준입니다.`
-  if (lot.aiTipPricing) return lot.aiTipPricing
-
   const display = formatPricing(lot.pricing)
+  if (lot.aiTipPricing && !(lot.pricing.isFree && display.isUnknown)) return lot.aiTipPricing
   if (display.isUnknown) return null
 
   if (lot.pricing.isFree) return '무료 주차장입니다.'

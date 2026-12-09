@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from '@tanstack/react-router'
+import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router'
 import { buildDestinationFaq, DestinationFaq } from '@/components/near/DestinationFaq'
 import { DestinationHero } from '@/components/near/DestinationHero'
 import { DestinationLotList } from '@/components/near/DestinationLotList'
@@ -13,6 +13,7 @@ import {
   buildDestinationTitle,
   getDestinationCanonicalUrl,
 } from '@/lib/destination-jsonld'
+import { isAllDayFree } from '@/lib/parking-fee'
 import { parseDestinationIdFromSlug } from '@/lib/slug'
 import {
   fetchDestination,
@@ -32,11 +33,22 @@ export const Route = createFileRoute('/near/$slug')({
     if (!id) throw notFound()
     const dest = await fetchDestination({ data: { id } })
     if (!dest) throw notFound()
+    if (params.slug !== dest.slug) {
+      throw redirect({ to: '/near/$slug', params: { slug: dest.slug }, statusCode: 301 })
+    }
     const [lots, snippets] = await Promise.all([
       fetchDestinationLots({ data: { destinationId: id } }),
       fetchDestinationSnippets({ data: { destinationId: id } }),
     ])
-    return { dest, lots, snippets }
+    return {
+      dest: {
+        ...dest,
+        lotCount: lots.length,
+        freeCount: lots.filter(({ lot }) => isAllDayFree(lot.pricing)).length,
+      },
+      lots,
+      snippets,
+    }
   },
   head: ({ loaderData }) => {
     const dest = loaderData?.dest

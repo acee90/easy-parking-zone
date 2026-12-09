@@ -16,6 +16,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { resolve } from "path";
 import { readFileSync, writeFileSync } from "fs";
 import { d1Query, d1ExecFile, isRemote } from "./lib/d1";
+import { getVerifiedParkingGuide } from "../src/lib/verified-parking-guides";
 import { esc } from "./lib/sql-flush";
 
 // ── CLI ──
@@ -86,7 +87,7 @@ interface PlaceInfo {
   extraTime: number | null;
   extraFee: number | null;
   dailyMax: number | null;
-  isFreeCoupon: boolean; // "100% 무료" 쿠폰 있음
+  allDayFree: boolean;
   notes: string | null;
   category: string | null;
 }
@@ -124,7 +125,7 @@ async function scrapeKakao(page: Page, placeId: string): Promise<PlaceInfo | nul
       hoursText: null as string | null, // "매일 10:00 ~ 22:00" or per-day
       perDayHours: {} as Record<string, string>, // { "금": "10:00 ~ 22:00", "토": ... }
       feeRows: [] as { label: string; amount: string }[],
-      isFreeCoupon: false,
+      allDayFree: false,
       notes: null as string | null,
     };
 
@@ -143,6 +144,7 @@ async function scrapeKakao(page: Page, placeId: string): Promise<PlaceInfo | nul
         const dt = dl.querySelector("dt")?.textContent?.trim() ?? "";
         const dd = dl.querySelector("dd")?.textContent?.trim() ?? "";
         if (dt === "운영시간") result.hoursText = dd;
+        if (dt === "주차요금" && /^(종일|상시|전일|24시간)\s*무료$/.test(dd)) result.allDayFree = true;
       });
       // 요금 테이블
       const rows = parkingSection.querySelectorAll(".tbl_comm tbody tr");
@@ -164,10 +166,6 @@ async function scrapeKakao(page: Page, placeId: string): Promise<PlaceInfo | nul
         if (dayMatch) result.perDayHours[dayMatch[1]] = val;
       }
     });
-
-    // 100% 무료 쿠폰
-    const discountLabels = Array.from(document.querySelectorAll(".section_discount .txt_box2")).map((el) => el.textContent?.trim() ?? "");
-    if (discountLabels.some((t) => t.includes("100% 무료"))) result.isFreeCoupon = true;
 
     // 주요 특기사항 (있다면)
     const desc = document.querySelector(".desc_info")?.textContent?.trim() ?? null;
@@ -248,7 +246,7 @@ async function scrapeKakao(page: Page, placeId: string): Promise<PlaceInfo | nul
       extraTime,
       extraFee,
       dailyMax,
-      isFreeCoupon: raw.isFreeCoupon,
+      allDayFree: raw.allDayFree,
       notes: raw.notes,
       category: raw.category,
     };
@@ -277,15 +275,15 @@ function buildUpdate(lot: Lot, info: PlaceInfo): { sql: string | null; fields: s
     }
   }
 
-  // 요금 — 기존 값 없을 때만 채움
-  if (info.baseFee !== null && lot.base_fee === null) {
-    const allZero = info.baseFee === 0 && (info.extraFee === 0 || info.extraFee === null) && (info.dailyMax === 0 || info.dailyMax === null);
-    if (allZero) {
-      sets.push(`is_free = 1`);
-      sets.push(`base_time = NULL, base_fee = NULL, extra_time = NULL, extra_fee = NULL, daily_max = NULL`);
+  // 무료 쿠폰이나 기본 구간 0원으로 종일 무료를 추론하지 않는다.
+  if (lot.base_fee === null && !getVerifiedParkingGuide(lot.id)) {
+    const paid = [info.baseFee, info.extraFee, info.dailyMax].some((amount) => amount !== null && amount > 0);
+    if (info.allDayFree && !paid) {
+      // 기존 추가요금·일 상한이 있으면 덮어쓰지 않는다.
+      sets.push("is_free = CASE WHEN COALESCE(CAST(extra_fee AS REAL), 0) <= 0 AND COALESCE(CAST(daily_max AS REAL), 0) <= 0 THEN 1 ELSE is_free END");
       fields.push("무료확정");
-    } else {
-      sets.push(`is_free = 0`);
+    } else if (info.baseFee !== null && (paid || (info.baseTime && !lot.is_free))) {
+      sets.push("is_free = 0");
       if (info.baseTime !== null) sets.push(`base_time = ${info.baseTime}`);
       sets.push(`base_fee = ${info.baseFee}`);
       if (info.extraTime !== null) sets.push(`extra_time = ${info.extraTime}`);
@@ -293,9 +291,6 @@ function buildUpdate(lot: Lot, info: PlaceInfo): { sql: string | null; fields: s
       if (info.dailyMax !== null) { sets.push(`daily_max = ${info.dailyMax}`); fields.push("일최대"); }
       fields.push("요금");
     }
-  } else if (info.isFreeCoupon && lot.is_free === 0) {
-    sets.push(`is_free = 1`);
-    fields.push("무료쿠폰");
   }
 
   if (sets.length === 0) return { sql: null, fields: [] };
@@ -397,7 +392,7 @@ async function main() {
       }
       stats.scraped++;
 
-      const hasAnyData = info.operatingHours || info.baseFee !== null || info.isFreeCoupon;
+      const hasAnyData = info.operatingHours || info.baseFee !== null || info.allDayFree;
       if (!hasAnyData) {
         // 섹션은 있으나 파싱 결과 없음 (모두의주차장 등 미지원 포맷 포함)
         stats.parseFail++;
@@ -411,7 +406,7 @@ async function main() {
       if (info.operatingHours?.holiday) details.push(`공휴일 ${info.operatingHours.holiday.start}~${info.operatingHours.holiday.end}`);
       if (info.baseTime !== null) details.push(`기본 ${info.baseTime}분 ${info.baseFee}원`);
       if (info.dailyMax !== null) details.push(`일 최대 ${info.dailyMax}원`);
-      if (info.isFreeCoupon) details.push("100%무료쿠폰");
+      if (info.allDayFree) details.push("종일무료");
       console.log(`  추출: ${details.join(" / ") || "(없음)"}`);
 
       const { sql, fields } = buildUpdate(lot, info);

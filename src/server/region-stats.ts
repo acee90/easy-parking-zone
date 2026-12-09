@@ -5,7 +5,7 @@
  * 1시간 요금은 `estimateFee`(계산 불가면 뺀다), 24시간은 `is24HourRange`(운영시간 미상은 모수에서 뺀다).
  */
 import { is24HourRange, isUnsetTimeRange } from '@/lib/parking-display'
-import { estimateFee } from '@/lib/parking-fee'
+import { estimateFee, isAllDayFree } from '@/lib/parking-fee'
 import type { ParkingLot } from '@/types/parking'
 
 /** 처치 그룹 — `PARKING_REGIONS` 순서에서 짝수 번째. 결과를 보고 바꾸지 않는다 */
@@ -111,7 +111,12 @@ export function computeRegionStats(
     else if (row.type === '부설') attached++
     else if (row.type === '노상') onStreet++
 
-    const isFree = num(row.is_free) === 1
+    const isFree = isAllDayFree({
+      isFree: row.is_free === 1,
+      baseFee: num(row.base_fee),
+      extraFee: num(row.extra_fee),
+      dailyMax: num(row.daily_max),
+    })
     if (isFree) free++
     if (num(row.total_spaces) >= LARGE_SPACES) large++
 

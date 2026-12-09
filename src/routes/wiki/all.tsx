@@ -93,7 +93,7 @@ const fetchAllLots = createServerFn({ method: 'GET' })
       FROM parking_lots p
       LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
       ${whereClause}
-      ORDER BY COALESCE(s.final_score, 0) DESC, p.total_spaces DESC
+      ORDER BY COALESCE(s.final_score, 0) DESC, p.total_spaces DESC, p.id
       LIMIT ${PAGE_SIZE} OFFSET ${offset}
     `)
 

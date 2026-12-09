@@ -13,31 +13,22 @@
  *   - 정적 페이지: 확인된 페이지 콘텐츠 변경일을 수동으로 갱신.
  *   - sitemap-index: 각 sub-sitemap의 MAX(lot updated_at).
  *
- * 참고: 상세페이지의 색인 게이트와 사이트맵의 SQL 포함 조건은 아직 동일하지 않다.
- *      PARK-3 감사 결과를 바탕으로 대량 URL 제외 없이 별도 정합성 검토가 필요하다.
+ * 메인 사이트맵과 전체 목록은 동일한 발견 후보 술어를 사용한다.
  */
 
 import { PARKING_REGIONS } from '@/lib/parking-regions'
+import { POPULAR_DESTINATIONS } from '@/lib/popular-destinations'
+import { makeParkingSlug } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
+import { INDEXABLE_LOT_SQL } from './indexable-lot'
 
 const URLS_PER_SITEMAP = 5000
 const BASE = 'https://easy-parking.xyz'
 // DB 행의 변경일이 없을 때만 쓰는 fallback. 정적 URL은 각각 확인된 변경일을 사용한다.
 const STATIC_LASTMOD = '2026-08-03'
-const HOME_LASTMOD = '2026-10-01'
-const WIKI_ALL_LASTMOD = '2026-09-09'
+const HOME_LASTMOD = '2026-12-09'
+const WIKI_ALL_LASTMOD = '2026-12-09'
 const REGION_HUB_LASTMOD = '2026-09-30'
-
-function toSlug(name: string): string {
-  return name
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/[/\\?#%&=+]/g, '')
-}
-
-function makeParkingSlug(name: string, id: string): string {
-  return `${toSlug(name)}-${id}`
-}
 
 /** ISO datetime 또는 date string에서 YYYY-MM-DD만 추출. null/invalid면 fallback. */
 function toLastmodDate(raw: string | null | undefined, fallback: string): string {
@@ -77,18 +68,7 @@ async function getSitemapIndexMeta(db: D1Database): Promise<{
          ) AS last_updated
        FROM parking_lots p
        LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-       WHERE EXISTS (SELECT 1 FROM web_sources ws WHERE ws.parking_lot_id = p.id
-                      -- 정보 모음 사이트(경쟁사) 행만 있는 lot 3,017곳이 '콘텐츠 있는 주차장'으로
-                      -- 잡혀 thin 제외 규칙(#126)을 우회하고 있었다.
-                      AND ws.filter_passed_v2 IS NOT 0)
-          OR s.ai_summary IS NOT NULL
-          OR p.curation_reason IS NOT NULL
-          OR (
-            (CASE WHEN p.total_spaces > 0 THEN 1 ELSE 0 END) +
-            (CASE WHEN p.phone IS NOT NULL AND p.phone != '' THEN 1 ELSE 0 END) +
-            (CASE WHEN p.is_free IS NOT NULL THEN 1 ELSE 0 END) +
-            (CASE WHEN p.curation_tag IS NOT NULL THEN 1 ELSE 0 END)
-          ) >= 3`,
+       WHERE ${INDEXABLE_LOT_SQL}`,
     )
     .first<{ lot_count: number; last_updated: string | null }>()
 
@@ -179,7 +159,7 @@ async function sitemapParking(db: D1Database): Promise<Response> {
               ) AS updated_at
        FROM parking_lots p
        INNER JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-       WHERE s.ai_summary IS NOT NULL OR COALESCE(s.review_count, 0) > 0
+       WHERE (s.ai_summary IS NOT NULL OR COALESCE(s.review_count, 0) > 0) AND ${INDEXABLE_LOT_SQL}
        ORDER BY
          CASE WHEN s.ai_summary IS NOT NULL THEN 1 ELSE 0 END DESC,
          COALESCE(s.review_count, 0) DESC,
@@ -212,7 +192,7 @@ function staticUrlEntries(): string {
   </url>
   <url>
     <loc>${BASE}/wiki</loc>
-    <lastmod>2026-09-30</lastmod>
+    <lastmod>${HOME_LASTMOD}</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
@@ -227,7 +207,7 @@ function staticUrlEntries(): string {
   const regionEntries = PARKING_REGIONS.map(
     (region) => `  <url>
     <loc>${BASE}/wiki/region/${encodeURIComponent(region.label)}</loc>
-    <lastmod>${REGION_HUB_LASTMOD}</lastmod>
+    <lastmod>${POPULAR_DESTINATIONS.some((d) => d.region === region.label) ? HOME_LASTMOD : REGION_HUB_LASTMOD}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>`,
@@ -270,7 +250,7 @@ async function getPriorityParkingRows(db: D1Database, limit: number): Promise<Lo
               ) AS updated_at
        FROM parking_lots p
        LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-       WHERE p.curation_tag = 'easy'
+       WHERE ${INDEXABLE_LOT_SQL} AND (p.curation_tag = 'easy'
           OR p.curation_reason IS NOT NULL
           OR s.ai_summary IS NOT NULL
           OR s.ai_tip_pricing IS NOT NULL
@@ -281,7 +261,7 @@ async function getPriorityParkingRows(db: D1Database, limit: number): Promise<Lo
             SELECT 1 FROM web_sources ws
             WHERE ws.parking_lot_id = p.id AND ws.relevance_score >= 40
               AND ws.filter_passed_v2 IS NOT 0
-          )
+          ))
        ORDER BY
          CASE WHEN p.curation_tag = 'easy' THEN 1 ELSE 0 END DESC,
          CASE
@@ -344,18 +324,7 @@ async function sitemapPage(db: D1Database, pageId: number): Promise<Response> {
               ) AS updated_at
        FROM parking_lots p
        LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-       WHERE EXISTS (SELECT 1 FROM web_sources ws WHERE ws.parking_lot_id = p.id
-                      -- 정보 모음 사이트(경쟁사) 행만 있는 lot 3,017곳이 '콘텐츠 있는 주차장'으로
-                      -- 잡혀 thin 제외 규칙(#126)을 우회하고 있었다.
-                      AND ws.filter_passed_v2 IS NOT 0)
-          OR s.ai_summary IS NOT NULL
-          OR p.curation_reason IS NOT NULL
-          OR (
-            (CASE WHEN p.total_spaces > 0 THEN 1 ELSE 0 END) +
-            (CASE WHEN p.phone IS NOT NULL AND p.phone != '' THEN 1 ELSE 0 END) +
-            (CASE WHEN p.is_free IS NOT NULL THEN 1 ELSE 0 END) +
-            (CASE WHEN p.curation_tag IS NOT NULL THEN 1 ELSE 0 END)
-          ) >= 3
+       WHERE ${INDEXABLE_LOT_SQL}
        ORDER BY p.id
        LIMIT ? OFFSET ?`,
     )

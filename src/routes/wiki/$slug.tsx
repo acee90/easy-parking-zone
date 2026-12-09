@@ -123,7 +123,7 @@ export const Route = createFileRoute('/wiki/$slug')({
           ? '초보 추천 주차장. '
           : ''
     // 시드 후기는 검색 설명에서 실사용자 리뷰처럼 세지 않는다. 공식 안내를 확인한
-    // 5곳은 추정 난이도보다 확인 가능한 요금·이용 조건과 출처 시점을 앞세운다.
+    // 주차장은 확인한 요금·이용 조건과 출처 시점을 앞세운다.
     const realReviews = tabCounts?.realReviews ?? 0
     const reviewDesc = realReviews > 0 ? ` 실제 이용자 후기 ${realReviews}개.` : ''
     const desc = guide

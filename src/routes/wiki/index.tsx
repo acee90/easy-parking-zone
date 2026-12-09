@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { sql } from 'drizzle-orm'
 import { ChevronRight, Clock, CreditCard, ParkingSquare, Star } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { PopularDestinations } from '@/components/near/PopularDestinations'
 import { RankingSection } from '@/components/wiki/RankingSection'
 import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
 import { getDb } from '@/db'
@@ -10,6 +11,7 @@ import { PARKING_REGIONS } from '@/lib/parking-regions'
 import { cachedJson } from '@/server/cache-json'
 import { curateLots } from '@/server/lot-name-quality'
 import { fetchSiteStats } from '@/server/parking'
+import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
 import { type ParkingLotRow, rowToParkingLot } from '@/server/transforms'
 import type { ParkingLot } from '@/types/parking'
 
@@ -87,7 +89,7 @@ async function loadWikiHome() {
       `${LOT_SELECT}
       FROM parking_lots p
       LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-      WHERE p.is_free = 1
+      WHERE ${ALL_DAY_FREE_SQL}
         AND (
           p.total_spaces >= 100
           OR p.curation_reason IS NOT NULL
@@ -170,7 +172,7 @@ async function loadWikiHome() {
 
 // 조회 1회에 섹션 쿼리만 약 25만 행을 읽고 TTFB 1.7~2.3s 였다 (09-11). 순위는 크론 주기로만 바뀐다
 const fetchWikiHome = createServerFn({ method: 'GET' }).handler(() =>
-  cachedJson('wiki-home-v1', 3600, loadWikiHome),
+  cachedJson('wiki-home-v2', 3600, loadWikiHome),
 )
 
 export const Route = createFileRoute('/wiki/')({
@@ -243,6 +245,7 @@ function WikiHomePage() {
           <SiteStatsBar siteStats={siteStats} />
         </section>
 
+        <PopularDestinations />
         <VerifiedGuideLinks />
 
         {/* 전국 랭킹 */}

@@ -47,6 +47,15 @@ export const AGGREGATOR_DOMAINS = [
 
 const BLOCKED = new Set<string>(AGGREGATOR_DOMAINS)
 
+/** 상세에 노출하는 웹 글과 사이트맵이 같은 출처를 세도록 한다. 별칭은 정적 SQL에서만 받는다. */
+export function nonAggregatorSql(alias: 'web_sources' | 'ws'): string {
+  const url = `${alias}.source_url`
+  const domains = AGGREGATOR_DOMAINS.map(
+    (domain) => `(${url} NOT LIKE '%//${domain}%' AND ${url} NOT LIKE '%.${domain}%')`,
+  )
+  return `(${alias}.filter_passed_v2 IS NOT 0 AND ${domains.join(' AND ')})`
+}
+
 /** URL 에서 호스트만 뽑는다. 스킴·www·포트·대소문자를 정규화한다. */
 export function extractHost(url: string): string | null {
   if (!url) return null
