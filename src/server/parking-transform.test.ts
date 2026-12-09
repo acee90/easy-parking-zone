@@ -44,6 +44,18 @@ function makeRow(overrides: Partial<ParkingLotRow> = {}): ParkingLotRow {
 }
 
 describe('rowToParkingLot', () => {
+  it('오래된 무료 플래그로 목적지 표에 구매 할인을 종일 무료로 표시하지 않는다', () => {
+    const lot = rowToParkingLot(
+      makeRow({ id: 'KA-1512554530', is_free: 1, base_time: null, base_fee: 0 }),
+    )
+    expect(lot.pricing).toMatchObject({
+      isFree: false,
+      baseTime: 30,
+      baseFee: 0,
+      extraTime: 10,
+      extraFee: 1000,
+    })
+  })
   it('기본 필드를 올바르게 변환', () => {
     const result = rowToParkingLot(makeRow())
 

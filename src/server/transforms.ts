@@ -5,7 +5,9 @@
  */
 
 import { buildDifficultyCondition } from '@/lib/filter-utils'
+import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import { stripSiteChrome } from '@/server/crawlers/lib/strip-site-chrome'
+import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
 import type {
   BlogPost,
   Destination,
@@ -96,7 +98,7 @@ export function rowToParkingLot(row: ParkingLotRow): ParkingLot {
       saturday: { start: row.saturday_start, end: row.saturday_end },
       holiday: { start: row.holiday_start, end: row.holiday_end },
     },
-    pricing: {
+    pricing: getVerifiedParkingGuide(row.id)?.pricing ?? {
       isFree: row.is_free === 1,
       baseTime: toNumber(row.base_time) ?? 0,
       baseFee: toNumber(row.base_fee) ?? 0,
@@ -129,7 +131,7 @@ export function rowToParkingLot(row: ParkingLotRow): ParkingLot {
 export function buildFilterClauses(filters?: ParkingFilters): { where: string; params: unknown[] } {
   const clauses: string[] = []
   const params: unknown[] = []
-  if (filters?.freeOnly) clauses.push('p.is_free = 1')
+  if (filters?.freeOnly) clauses.push(ALL_DAY_FREE_SQL)
   // MODU(모두의주차장)는 공영/민영이 섞여 있고 구분 컬럼이 없다. 이름에 명시적으로
   // "공영"이 있는 것만 공영으로 인정한다 — 2026-09-07 실측 기준 MODU 9,171건 중
   // 공영 표기 1,386 / 민영 표기 2,399 / 무표기 5,386(과반, 나이스파크·아마노 등
@@ -149,7 +151,7 @@ export function buildFilterClauses(filters?: ParkingFilters): { where: string; p
   if (filters?.feeRange && filters.feeRange !== 'any') {
     const maxFee = Number(filters.feeRange)
     clauses.push(
-      `(p.is_free = 1 OR p.base_fee IS NULL OR p.base_fee = 0 OR ` +
+      `(${ALL_DAY_FREE_SQL} OR p.base_fee IS NULL OR p.base_fee = 0 OR ` +
         `(p.base_time IS NOT NULL AND p.base_time > 0 AND CAST(p.base_fee * 60.0 / p.base_time AS INTEGER) <= ?))`,
     )
     params.push(maxFee)

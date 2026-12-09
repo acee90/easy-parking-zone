@@ -7,6 +7,7 @@ import {
   CarouselSlide,
 } from '@/components/parking-reputation/Carousel'
 import { getDifficultyColor } from '@/lib/geo-utils'
+import { pricingLabel } from '@/lib/parking-display'
 import { makeParkingSlug } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
@@ -89,6 +90,7 @@ export function RankingSection({
 }
 
 function RankingCard({ lot }: { lot: RankingLot }) {
+  const feeLabel = pricingLabel(getVerifiedParkingGuide(lot.id)?.pricing ?? lot.pricing)
   const score = lot.difficulty.score
   const counts = lot.contentCounts
 
@@ -130,11 +132,7 @@ function RankingCard({ lot }: { lot: RankingLot }) {
           {lot.totalSpaces > 0 && (
             <span className="rounded-md bg-zinc-100 px-2 py-1">{lot.totalSpaces}면</span>
           )}
-          <span className="rounded-md bg-zinc-100 px-2 py-1">
-            {(getVerifiedParkingGuide(lot.id)?.pricing.isFree ?? lot.pricing.isFree)
-              ? '무료'
-              : '유료'}
-          </span>
+          {feeLabel && <span className="rounded-md bg-zinc-100 px-2 py-1">{feeLabel}</span>}
         </div>
       </div>
     </Link>

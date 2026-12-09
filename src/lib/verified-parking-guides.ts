@@ -11,11 +11,128 @@ export interface VerifiedParkingGuide {
   summary: string
   pricing: ParkingLot['pricing']
   freeExitMinutes?: number
+  estimateBasis?: string
   decisions: { title: string; text: string }[]
 }
 
-// 고정된 5곳만 검증한다. 확인일과 페이지 게시·수정일은 별개로 관리한다.
+// 운영기관에서 확인한 요금만 등록한다. 확인일과 페이지 수정일은 별개다.
 export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
+  {
+    id: 'KA-1869470080',
+    name: '성수역3번출구앞 노상공영주차장',
+    checkedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-09',
+    source: {
+      label: '성동구도시관리공단 노상주차장 현황',
+      url: 'https://parking.happysd.or.kr/Public/PresentTab1',
+    },
+    summary:
+      '성수역 3번 출구 앞 성수이로 노상주차장은 평일·토요일·일요일 09시부터 19시까지 5분당 250원입니다.',
+    pricing: { isFree: false, baseTime: 5, baseFee: 250, extraTime: 5, extraFee: 250 },
+    estimateBasis: '09~19시 운영시간 안에 주차하는 경우',
+    decisions: [
+      {
+        title: '3번 출구에서 찾는 위치',
+        text: '성동구도시관리공단이 성수이로에서 운영하는 노상 46면입니다. 주말에도 09~19시에 같은 요금이 적용됩니다.',
+      },
+    ],
+  },
+  {
+    id: 'KA-1512554530',
+    name: '롯데백화점 동탄점 주차장',
+    checkedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-09',
+    source: {
+      label: '롯데백화점 동탄점 주차 안내',
+      url: 'https://www.lotteshopping.com/store/main?cstrCd=0399',
+    },
+    summary:
+      '처음 30분은 무료이고 이후 10분당 1,000원입니다. 구매 할인을 받지 않으면 1시간 3,000원, 2시간 9,000원입니다.',
+    pricing: { isFree: false, baseTime: 30, baseFee: 0, extraTime: 10, extraFee: 1000 },
+    decisions: [
+      {
+        title: '구매 금액별 무료 주차',
+        text: '2만원 이상은 1시간, 5만원은 2시간, 8만원은 3시간, 10만원은 4시간입니다. 개별 정산 매장을 이용했다면 해당 매장에서 차량번호를 등록하세요.',
+      },
+      {
+        title: '영화도 함께 볼 때',
+        text: '영화관 이용 할인은 3시간이며 백화점 구매 할인과 합산할 수 있습니다.',
+      },
+    ],
+  },
+  {
+    id: 'KA-615967192',
+    name: '신세계백화점 강남점 주차장',
+    checkedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-09',
+    source: {
+      label: '신세계백화점 강남점 주차 안내',
+      url: 'https://www.shinsegae.com/store/main.do?storeCd=SC00002',
+    },
+    summary:
+      '백화점 지하주차장은 구매 할인 없이 15분당 1,500원입니다. 5만·10만·15만원 이상 구매하면 각각 1·2·3시간 무료입니다.',
+    pricing: { isFree: false, baseTime: 15, baseFee: 1500, extraTime: 15, extraFee: 1500 },
+    estimateBasis: '백화점 지하주차장 일반 요금 기준',
+    decisions: [
+      {
+        title: '주차 구역과 영수증 확인',
+        text: '구매 할인은 백화점 지하·타워·파미에·경부선 사잇길 주차장에서 적용됩니다. 파미에의 일반 요금은 서울시설공단 기준입니다. 경부선 광장·데크 주차장에서는 백화점 구매 할인을 받을 수 없습니다.',
+      },
+    ],
+  },
+  {
+    id: 'KA-1716643525',
+    name: '대전역 선상주차장',
+    checkedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-09',
+    source: {
+      label: '코레일네트웍스 대전역 선상주차장 안내',
+      url: 'https://www.knpark.com/m/parkInfoDetail.do?pluNo=180443',
+    },
+    summary:
+      '대전역 선상주차장은 주말을 포함해 24시간 개방합니다. 기본 30분 1,200원, 이후 10분당 300원입니다.',
+    pricing: {
+      isFree: false,
+      baseTime: 30,
+      baseFee: 1200,
+      extraTime: 10,
+      extraFee: 300,
+      dailyMax: 15000,
+      monthlyPass: 140000,
+    },
+    freeExitMinutes: 10,
+    decisions: [
+      {
+        title: '선상주차장으로 진입할 때',
+        text: '목적지는 대전 동구 중앙로 215 선상주차장입니다. 서광장과 동광장에도 별도 주차장이 있으므로 내비게이션에서 주차장 이름을 확인하세요.',
+      },
+      {
+        title: '열차를 타거나 마중 갈 때',
+        text: '10분 이내 회차는 무료이며 일반 요금은 하루 최대 15,000원입니다. 철도 이용객은 30% 할인을 받을 수 있으며 지하철·전철 이용은 제외됩니다.',
+      },
+    ],
+  },
+  {
+    id: 'KA-17938383',
+    name: '경복궁 지하주차장1',
+    checkedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-09',
+    source: {
+      label: '국가유산청 궁능유적본부 경복궁 주차 안내',
+      url: 'https://royal.khs.go.kr/ROYAL/contents/R707000000.do?schGroupCode=gbg',
+    },
+    summary:
+      '경복궁 지하주차장은 소형차 기준 첫 1시간 3,000원, 이후 10분당 800원입니다. 10분 이내 회차는 무료입니다.',
+    pricing: { isFree: false, baseTime: 60, baseFee: 3000, extraTime: 10, extraFee: 800 },
+    freeExitMinutes: 10,
+    estimateBasis: '지하에 주차하는 소형차 기준',
+    decisions: [
+      {
+        title: '광화문에서 삼청동 방면으로 진입',
+        text: '주차장 입구는 삼청동 방향 도로 초입 왼쪽에 있으며 운영시간은 06~23시입니다. 소형차도 지상에 주차하면 첫 1시간에 중·대형차 요금 5,000원이 적용됩니다.',
+      },
+    ],
+  },
   {
     id: 'KA-1935812519',
     name: '스타필드시티 위례 주차장',
@@ -71,8 +188,8 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
   {
     id: 'KA-644595051',
     name: '스타필드 수원 주차장',
-    checkedAt: '2026-09-18',
-    contentUpdatedAt: '2026-09-30',
+    checkedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-09',
     source: {
       label: '스타필드 수원 공식 주차 안내',
       url: 'https://www.starfield.co.kr/suwon/about/parkingInfo.do',
@@ -104,8 +221,8 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
   {
     id: 'KA-27593534',
     name: '현대백화점 판교점 주차장',
-    checkedAt: '2026-09-18',
-    contentUpdatedAt: '2026-09-30',
+    checkedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-09',
     source: {
       label: '현대백화점 판교점 공식 위치·주차 안내',
       url: 'https://www.ehyundai.com/newPortal/DP/WC/WC000000_V.do?branchCd=B00148000',
@@ -131,8 +248,8 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
   {
     id: 'KA-2056009871',
     name: 'IFC몰 주차장',
-    checkedAt: '2026-09-18',
-    contentUpdatedAt: '2026-09-30',
+    checkedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-09',
     source: { label: 'IFC MALL 공식 주차 안내', url: 'https://m.ifcmallseoul.com/kr/visit/park' },
     summary:
       '30분 이내 회차만 무료. 초과하면 최초 30분 3,000원도 부과되며 추가 10분당 1,000원입니다.',
@@ -175,4 +292,9 @@ export function estimateVerifiedFee(guide: VerifiedParkingGuide, minutes: number
   if (minutes <= 0 || !Number.isFinite(minutes)) return null
   if (guide.freeExitMinutes && minutes <= guide.freeExitMinutes) return 0
   return estimateFee(guide.pricing, minutes)
+}
+
+export function estimateLotFee(lot: ParkingLot, minutes: number) {
+  const guide = getVerifiedParkingGuide(lot.id)
+  return guide ? estimateVerifiedFee(guide, minutes) : estimateFee(lot.pricing, minutes)
 }

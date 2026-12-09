@@ -17,6 +17,7 @@ import type {
   DestinationLot,
   DestinationSummary,
 } from '@/types/parking'
+import { ALL_DAY_FREE_SQL } from './parking-price-sql'
 import {
   type BlogPostRow,
   type DestinationLinkRow,
@@ -29,6 +30,11 @@ import {
 } from './transforms'
 
 const DEST_ID = /^D-\d{1,8}$/
+
+// 검색 자동완성도 현재 목록에 실제로 있는 종일 무료 주차장만 센다.
+const currentFreeCount = sql`(SELECT COUNT(*) FROM destination_lots dl
+  JOIN parking_lots p ON p.id = dl.parking_lot_id
+  WHERE dl.destination_id = d.id AND ${sql.raw(ALL_DAY_FREE_SQL)})`
 
 function validateDestinationId(input: { destinationId: string }) {
   if (!DEST_ID.test(input.destinationId)) throw new Error('invalid destinationId')
@@ -156,7 +162,7 @@ export const searchDestinations = createServerFn({ method: 'GET' })
     const db = getDb()
     const like = `%${core}%`
     const rows = await db.all(
-      sql`SELECT d.id, d.name, d.slug, d.category, d.lot_count, d.free_count,
+      sql`SELECT d.id, d.name, d.slug, d.category, d.lot_count, ${currentFreeCount} AS free_count,
             (SELECT p.address FROM destination_lots dl JOIN parking_lots p ON p.id = dl.parking_lot_id
               WHERE dl.destination_id = d.id ORDER BY dl.rank LIMIT 1) AS nearest_address
           FROM destinations d
@@ -174,7 +180,7 @@ export const fetchDestinationIndex = createServerFn({ method: 'GET' }).handler(
   async (): Promise<DestinationSummary[]> => {
     const db = getDb()
     const rows = await db.all(
-      sql`SELECT d.id, d.name, d.slug, d.category, d.lot_count, d.free_count,
+      sql`SELECT d.id, d.name, d.slug, d.category, d.lot_count, ${currentFreeCount} AS free_count,
             (SELECT p.address FROM destination_lots dl JOIN parking_lots p ON p.id = dl.parking_lot_id
               WHERE dl.destination_id = d.id ORDER BY dl.rank LIMIT 1) AS nearest_address
           FROM destinations d

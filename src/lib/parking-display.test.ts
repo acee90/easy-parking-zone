@@ -20,7 +20,14 @@ const base: Pricing = {
 
 describe('formatPricing', () => {
   it('무료면 무료만 표시한다', () => {
-    expect(formatPricing({ ...base, isFree: true }).primary).toBe('무료')
+    expect(formatPricing({ ...base, isFree: true, baseFee: 0, extraFee: 0 }).primary).toBe('무료')
+  })
+
+  it('무료 플래그와 유료 요금표가 충돌하면 무료라고 안내하지 않는다', () => {
+    expect(formatPricing({ ...base, isFree: true }).isUnknown).toBe(true)
+    expect(
+      formatPricing({ ...base, isFree: true, baseFee: 0, extraFee: 0, dailyMax: 12000 }).isUnknown,
+    ).toBe(true)
   })
 
   it('요금 정보가 전혀 없으면 미상으로 표시한다', () => {

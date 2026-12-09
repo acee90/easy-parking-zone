@@ -3,6 +3,7 @@ import { ChevronRight, MapPin, ParkingSquare } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { QuickRating } from '@/components/QuickRating'
 import { getDifficultyLabel, getDistance } from '@/lib/geo-utils'
+import { pricingLabel } from '@/lib/parking-display'
 import { PARKING_REGIONS } from '@/lib/parking-regions'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
@@ -103,6 +104,7 @@ export function ParkingSidebar({
               const selected = lot.id === selectedLotId
               const hovered = lot.id === hoveredLotId
               const label = getDifficultyLabel(lot.difficulty.score)
+              const feeLabel = pricingLabel(getVerifiedParkingGuide(lot.id)?.pricing ?? lot.pricing)
 
               return (
                 // 행 전체는 <button> 이라 안에 별점(버튼 10개)을 넣을 수 없다 — 형제로 둔다
@@ -147,17 +149,17 @@ export function ParkingSidebar({
                             {label}
                           </span>
                         )}
-                        <span
-                          className={`px-1.5 py-0.5 rounded ${
-                            (getVerifiedParkingGuide(lot.id)?.pricing.isFree ?? lot.pricing.isFree)
-                              ? 'bg-green-50 text-green-700'
-                              : 'bg-gray-100 text-gray-600'
-                          }`}
-                        >
-                          {(getVerifiedParkingGuide(lot.id)?.pricing.isFree ?? lot.pricing.isFree)
-                            ? '무료'
-                            : '유료'}
-                        </span>
+                        {feeLabel && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded ${
+                              feeLabel === '무료'
+                                ? 'bg-green-50 text-green-700'
+                                : 'bg-gray-100 text-gray-600'
+                            }`}
+                          >
+                            {feeLabel}
+                          </span>
+                        )}
                         {lot.totalSpaces > 0 && (
                           <span className="text-muted-foreground">{lot.totalSpaces}면</span>
                         )}

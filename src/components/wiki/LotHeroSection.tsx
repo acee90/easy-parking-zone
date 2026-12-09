@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { FieldEditSheet } from '@/components/wiki/FieldEditSheet'
 import { DividerCell, DividerGrid } from '@/components/wiki/SectionShell'
 import { DEFAULT_FIELD_SOURCES, type FieldGroup, type FieldSources } from '@/lib/lot-field-groups'
-import { formatTimeRange } from '@/lib/parking-display'
-import { estimateFee } from '@/lib/parking-fee'
+import { formatTimeRange, pricingLabel } from '@/lib/parking-display'
+import { estimateFee, isAllDayFree } from '@/lib/parking-fee'
 import { estimateVerifiedFee, getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
 
@@ -128,7 +128,7 @@ function buildKpis(lot: ParkingLot, realReviewCount: number, webCount: number): 
   const isFlatRate = !lot.pricing.isFree && lot.pricing.baseTime >= MINUTES_PER_DAY
   const dailyMax = lot.pricing.dailyMax
 
-  if (lot.pricing.isFree) {
+  if (isAllDayFree(lot.pricing)) {
     kpis.push({ key: 'fee', group: 'fee', label: '주차 요금', value: '무료', caption: '종일 무료' })
   } else if (hourEstimate !== null) {
     // 정액제이거나 1시간 예상과 금액이 같으면 1일 최대를 다시 쓰지 않는다 — 같은 말이다.
@@ -145,7 +145,7 @@ function buildKpis(lot: ParkingLot, realReviewCount: number, webCount: number): 
       unit: '원',
       caption: captions.length > 0 ? captions.join(' · ') : undefined,
     })
-  } else if (dailyMax && dailyMax > 0) {
+  } else if (!lot.pricing.isFree && dailyMax && dailyMax > 0) {
     // 요금표는 없는데 1일 최대만 아는 곳 (실측 127곳). 아는 값을 버리지 않는다.
     kpis.push({
       key: 'fee',
@@ -252,7 +252,7 @@ export function LotHeroSection({
       caption: `공식 안내 ${guide.checkedAt} 확인`,
     }
   }
-  const isFree = guide?.pricing.isFree ?? lot.pricing.isFree
+  const feeLabel = pricingLabel(guide?.pricing ?? lot.pricing)
   const score = lot.difficulty.score
   // 크롤러가 문자열 `'null'` 을 써 넣은 행이 681곳 있다 (2026-09-10 리모트 실측).
   // 그대로 두면 「혜택 null」 이 나온다 — 운영시간 컬럼과 같은 계열의 값이다.
@@ -267,7 +267,7 @@ export function LotHeroSection({
       <div className="flex flex-col gap-2">
         {/* 시안 `.pills` — shadcn Badge 대신 11px/700 알약. 페이지에서 처음 눈에 닿는 요소다 */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <Pill tone={isFree ? 'good' : 'accent'}>{isFree ? '무료' : '유료'}</Pill>
+          {feeLabel && <Pill tone={feeLabel === '무료' ? 'good' : 'accent'}>{feeLabel}</Pill>}
           <Pill>{lot.type}</Pill>
           {score !== null && score >= 4.0 && (
             <Pill tone="good">

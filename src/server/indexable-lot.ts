@@ -1,47 +1,75 @@
-/**
- * 색인 대상 lot 술어 — sitemap 과 /wiki/all 이 같은 기준을 쓰도록 한 곳에 둔다.
- *
- * 별칭 전제: `parking_lots p` + `LEFT JOIN parking_lot_stats s`.
- *
- * ## 왜 이 술어인가 (2026-09-09)
- *
- * 이전 술어에는 네 번째 가지가 있었다.
- *
- *   OR ( (total_spaces>0) + (phone非빈) + (is_free IS NOT NULL) + (curation_tag非NULL) ) >= 3
- *
- * `is_free` 는 `notNull().default(false)`(schema.ts) 라 `IS NOT NULL` 이 **항상 참**이다.
- * 실질적으로 나머지 3개 중 2개 — 면수와 전화번호만 있으면 통과했다. 콘텐츠 신호가 아니다.
- * remote D1 전수 확인 결과 이 가지 하나로 16,706 lot 이 들어와, sitemap 이 20,286 이 됐다.
- * 새 술어는 6,397 이다.
- *
- * ## 왜 지금 줄이는가
- *
- * GSC 크롤링 통계(26.6.11~26.9.7): 총 962건 = **하루 10.9건**, 평균 응답 220ms, 상태 정상.
- * 크롤 용량이 아니라 크롤 수요가 한계다. 그 하루 10.9건 중 색인 후보에 닿는 건 1.3건뿐이었다
- * (6,397 / 크롤 대상 54,600). 대상을 줄이면 같은 10.9건으로 10.8건이 색인 후보에 닿는다.
- *
- * ## 고칠 때 주의
- *
- * 이 상수를 쓰는 곳이 sitemap 의 **개수 쿼리와 페이지 쿼리 두 곳**이다. 둘이 어긋나면
- * sitemap index 의 pageCount 와 실제 URL 수가 맞지 않는다. 상수 하나로 묶은 이유다.
- *
- * ## 네 가지 가지
- *
- * 1. 웹 출처 — `filter_passed_v2 IS NOT 0` 으로 정보 모음 사이트(경쟁사) 행만 있는 lot 을 제외한다.
- * 2. lot AI 요약
- * 3. 큐레이션 사유
- * 4. 실유저 리뷰 — 시드(`is_seed=1`)는 자체 콘텐츠가 아니라 제외한다.
- *
- * SQL 안에 `--` 주석을 두지 않는다. 공백이 한 줄로 접히는 경로가 생기면
- * 뒤쪽 조건이 통째로 주석 처리돼 조용히 전부 통과시킨다.
- *
- * 자세한 근거: docs/exec-plans/own-content-strategy-delta-2026-09-09.md
- */
+import { POPULAR_DESTINATIONS } from '@/lib/popular-destinations'
+import { MIN_DETAIL_SIGNALS, MIN_EDITORIAL_LENGTH } from '@/lib/seo-indexing'
+import { VERIFIED_PARKING_GUIDES } from '@/lib/verified-parking-guides'
+import { nonAggregatorSql } from './crawlers/lib/aggregator-domains'
+
+const guideIds = VERIFIED_PARKING_GUIDES.map(({ id }) => `'${id}'`).join(', ')
+const destinationIds = POPULAR_DESTINATIONS.map(({ id }) => `'${id}'`).join(', ')
+const trimText = (column: string) => `trim(COALESCE(${column}, ''), char(9,10,13,32))`
+const hasText = (column: string) => `length(${trimText(column)}) > 0`
+const hasEditorial = (column: string) => `length(${trimText(column)}) >= ${MIN_EDITORIAL_LENGTH}`
+const editorial = [
+  'p.curation_reason',
+  's.ai_summary',
+  's.ai_tip_pricing',
+  's.ai_tip_visit',
+  's.ai_tip_alternative',
+]
+const times = [
+  'weekday_start',
+  'weekday_end',
+  'saturday_start',
+  'saturday_end',
+  'holiday_start',
+  'holiday_end',
+]
+const hours = times
+  .map((column) => `${trimText(`p.${column}`)} NOT IN ('', '00:00', '0:00', '정보없음', '-')`)
+  .join(' OR ')
+const fee = `p.is_free = 1 OR CAST(p.base_time AS REAL) > 0 OR CAST(p.base_fee AS REAL) > 0
+  OR CAST(p.extra_time AS REAL) > 0 OR CAST(p.extra_fee AS REAL) > 0
+  OR typeof(p.daily_max) IN ('integer', 'real')`
+
+// 활성 제보는 그룹별로 하나다. 검증된 제보만 신호가 되고, 미검증 제보는 상세 메타와 같이 제외한다.
+// SQLite는 상관없는 IN 서브쿼리를 결과 집합마다 한 번만 평가한다.
+function officialField(group: 'spaces' | 'hours' | 'fee', base: string) {
+  const ids = (status: string) =>
+    `SELECT parking_lot_id FROM lot_field_edits WHERE field_group = '${group}' AND status = '${status}' AND json_valid(payload)`
+  return `(p.id IN (${ids('verified')}) OR ((${base}) AND p.id NOT IN (${ids('applied')})))`
+}
+
+const signals = [
+  officialField('spaces', 'p.total_spaces > 0'),
+  officialField('hours', hours),
+  `(${officialField('fee', fee)} OR typeof(p.monthly_pass) IN ('integer', 'real'))`,
+  hasText('p.phone'),
+  hasText('p.payment_methods'),
+  hasEditorial('p.notes'),
+  "s.review_count > 0 OR (s.final_score IS NOT NULL AND s.reliability <> 'none')",
+  hasText('p.verified_source'),
+  'CASE WHEN json_valid(p.poi_tags) THEN json_array_length(p.poi_tags) > 0 ELSE 0 END',
+]
+  .map((signal) => `CASE WHEN ${signal} THEN 1 ELSE 0 END`)
+  .join(' + ')
+
+// 구조화 정보만 있는 곳은 이미 발견 경로가 있었거나 검색 유입이 확인된 역 주변부터 싣는다.
+// robots가 허용하는 나머지 상세는 그대로 열어 둔다. 기본값 is_free=0은 가산점이 아니다.
+const structuralCohort = `(
+  (CASE WHEN p.total_spaces > 0 THEN 1 ELSE 0 END
+   + CASE WHEN p.phone IS NOT NULL AND p.phone <> '' THEN 1 ELSE 0 END
+   + CASE WHEN p.curation_tag IS NOT NULL THEN 1 ELSE 0 END) >= 2
+  OR s.ai_summary IS NOT NULL OR p.curation_reason IS NOT NULL
+  OR EXISTS (SELECT 1 FROM web_sources w WHERE w.parking_lot_id = p.id AND w.filter_passed_v2 IS NOT 0)
+  OR p.id IN (SELECT parking_lot_id FROM destination_lots WHERE destination_id IN (${destinationIds}))
+)`
+
+/** /wiki/all과 사이트맵의 개수·목록 쿼리가 공유하는 발견 후보. 상세 robots의 콘텐츠 신호를 만족해야 한다. */
 export const INDEXABLE_LOT_SQL = `(
-  EXISTS (SELECT 1 FROM web_sources ws
-          WHERE ws.parking_lot_id = p.id AND ws.filter_passed_v2 IS NOT 0)
-  OR s.ai_summary IS NOT NULL
-  OR p.curation_reason IS NOT NULL
-  OR EXISTS (SELECT 1 FROM user_reviews r
-             WHERE r.parking_lot_id = p.id AND r.is_seed = 0)
+  p.id IN (${guideIds})
+  OR ${editorial.map(hasEditorial).join(' OR ')}
+  OR (${structuralCohort} AND (${signals}) >= ${MIN_DETAIL_SIGNALS})
+  OR EXISTS (SELECT 1 FROM user_reviews r WHERE r.parking_lot_id = p.id AND r.is_seed = 0)
+  OR EXISTS (SELECT 1 FROM parking_media m WHERE m.parking_lot_id = p.id)
+  OR EXISTS (SELECT 1 FROM web_sources ws WHERE ws.parking_lot_id = p.id
+    AND ws.relevance_score >= 40 AND ${nonAggregatorSql('ws')})
 )`

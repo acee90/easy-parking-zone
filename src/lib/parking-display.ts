@@ -1,3 +1,4 @@
+import { isAllDayFree } from '@/lib/parking-fee'
 import type { ParkingLot } from '@/types/parking'
 
 const NO_INFO = '정보 없음'
@@ -91,9 +92,16 @@ interface PricingDisplay {
   isUnknown: boolean
 }
 
+export function pricingLabel(pricing: ParkingLot['pricing']): '무료' | '유료' | null {
+  if (pricing.isFree) return isAllDayFree(pricing) ? '무료' : null
+  return pricing.baseFee > 0 || pricing.extraFee > 0 || (pricing.dailyMax ?? 0) > 0 ? '유료' : null
+}
+
 export function formatPricing(pricing: ParkingLot['pricing']): PricingDisplay {
   if (pricing.isFree) {
-    return { primary: '무료', isUnknown: false }
+    return isAllDayFree(pricing)
+      ? { primary: '무료', isUnknown: false }
+      : { primary: `요금 ${NO_INFO}`, isUnknown: true }
   }
 
   if (pricing.baseFee <= 0 && pricing.baseTime <= 0) {

@@ -9,12 +9,13 @@ import {
   normalizeSearchQuery,
   parseKakaoPlaces,
 } from '@/lib/search-query'
-import { AGGREGATOR_DOMAINS, extractHost } from '@/server/crawlers/lib/aggregator-domains'
+import { extractHost, nonAggregatorSql } from '@/server/crawlers/lib/aggregator-domains'
 import {
   normalizeDifficultyKeywords,
   parseKeywordJson,
 } from '@/server/crawlers/lib/difficulty-tags'
 import { mergeFieldEdits } from '@/server/field-edits-merge'
+import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
 import { checkRateLimit } from '@/server/rate-limit'
 import type { BlogPost, MapBounds, NearbyPlaceInfo, ParkingFilters, Place } from '@/types/parking'
 import {
@@ -363,20 +364,7 @@ export const fetchRelatedParkingLots = createServerFn({ method: 'GET' })
  * 목록·근거: docs/references/competitors.md
  */
 function notAggregator() {
-  // 도메인 패턴은 두 가지면 충분하다.
-  //   `%//도메인%`  → https://jucha.kr, https://jucha.kr/a, https://jucha.kr?q=1 을 모두 잡는다
-  //   `%.도메인%`   → 서브도메인(news.k114.co.kr). 앞의 점 때문에 notjucha.kr 은 안 걸린다
-  // 각 조건을 괄호로 싸는 이유: raw sql 조각은 우선순위를 스스로 지키지 못해서,
-  // 나중에 이 헬퍼가 or() 안에 들어가면 조용히 다른 뜻이 된다.
-  const urlConds = AGGREGATOR_DOMAINS.map(
-    (d) => sql`(${schema.webSources.sourceUrl} NOT LIKE ${`%//${d}%`}
-      AND ${schema.webSources.sourceUrl} NOT LIKE ${`%.${d}%`})`,
-  )
-  return and(
-    // 소급 마킹이 정본이다. URL 패턴은 마킹 전에 새로 들어온 행을 위한 안전망이다.
-    sql`(${schema.webSources.filterPassedV2} IS NULL OR ${schema.webSources.filterPassedV2} != 0)`,
-    ...urlConds,
-  )
+  return sql.raw(nonAggregatorSql('web_sources'))
 }
 
 export const fetchTabCounts = createServerFn({ method: 'GET' })
@@ -610,7 +598,7 @@ export const fetchAlternativeLots = createServerFn({ method: 'GET' })
       const db = getDb()
       const rows = await db.all(
         sql`SELECT a.display_name, a.mention_count, a.matched_lot_id,
-                   p.name AS matched_name, p.is_free
+                   p.name AS matched_name, ${sql.raw(ALL_DAY_FREE_SQL)} AS is_free
               FROM lot_alternatives a
               JOIN parking_lots p ON p.id = a.matched_lot_id
              WHERE a.parking_lot_id = ${data.parkingLotId}
@@ -780,9 +768,9 @@ export const fetchGuideList = createServerFn({ method: 'GET' }).handler(async ()
       const row = (await db.get(
         sql.raw(
           `SELECT COUNT(*) as total,
-            SUM(CASE WHEN is_free = 1 THEN 1 ELSE 0 END) as free_count,
+            SUM(CASE WHEN ${ALL_DAY_FREE_SQL} THEN 1 ELSE 0 END) as free_count,
             ROUND(AVG(CASE WHEN total_spaces > 0 THEN total_spaces END), 0) as avg_spaces
-          FROM parking_lots
+          FROM parking_lots p
           WHERE address LIKE '${region.prefix}%' OR address LIKE '%${region.prefix}%'`,
         ),
       )) as { total: number; free_count: number; avg_spaces: number | null }
@@ -817,7 +805,7 @@ export const fetchGuideDetail = createServerFn({ method: 'GET' })
       db.get(
         sql.raw(
           `SELECT COUNT(*) as total,
-            SUM(CASE WHEN is_free = 1 THEN 1 ELSE 0 END) as free_count,
+            SUM(CASE WHEN ${ALL_DAY_FREE_SQL} THEN 1 ELSE 0 END) as free_count,
             ROUND(AVG(CASE WHEN total_spaces > 0 THEN total_spaces END), 0) as avg_spaces
           FROM parking_lots p WHERE ${likeClause}`,
         ),
@@ -840,7 +828,7 @@ export const fetchGuideDetail = createServerFn({ method: 'GET' })
             s.reliability
           FROM parking_lots p
           LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-          WHERE ${likeClause} AND p.is_free = 1
+          WHERE ${likeClause} AND ${ALL_DAY_FREE_SQL}
           ORDER BY p.total_spaces DESC LIMIT 10`,
         ),
       ),

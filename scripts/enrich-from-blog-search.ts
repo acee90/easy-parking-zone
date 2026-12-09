@@ -11,6 +11,7 @@
  *   bun run scripts/enrich-from-blog-search.ts --remote --dry-run
  *   bun run scripts/enrich-from-blog-search.ts --remote --limit 50
  */
+import { blogPricingAssignments } from './lib/blog-pricing'
 import { d1Query, d1Execute, isRemote } from './lib/d1'
 import { esc } from './lib/sql-flush'
 
@@ -118,7 +119,7 @@ const SYSTEM_PROMPT = `주차장 관련 블로그 검색 결과에서 기본정�
 
 주의:
 - 24시간 운영이면 "00:00"~"23:59"
-- "무료"라고 명시된 경우만 is_free=1, 불확실하면 null
+- 최초 무료 시간·구매 할인·쿠폰은 notes에 적고 종일 무료 여부는 null
 - 여러 블로그에서 정보가 다르면 가장 최신/신뢰할 만한 것 선택
 - 숫자는 정수로 (콤마 제거)`
 
@@ -176,12 +177,7 @@ function buildUpdate(id: string, info: ExtractedInfo): string | null {
   if (info.saturday_end) sets.push(`saturday_end = '${esc(info.saturday_end)}'`)
   if (info.holiday_start) sets.push(`holiday_start = '${esc(info.holiday_start)}'`)
   if (info.holiday_end) sets.push(`holiday_end = '${esc(info.holiday_end)}'`)
-  if (info.is_free !== null) sets.push(`is_free = ${info.is_free}`)
-  if (info.base_time !== null) sets.push(`base_time = ${info.base_time}`)
-  if (info.base_fee !== null) sets.push(`base_fee = ${info.base_fee}`)
-  if (info.extra_time !== null) sets.push(`extra_time = ${info.extra_time}`)
-  if (info.extra_fee !== null) sets.push(`extra_fee = ${info.extra_fee}`)
-  if (info.daily_max !== null) sets.push(`daily_max = ${info.daily_max}`)
+  sets.push(...blogPricingAssignments(id, info))
   if (info.phone) sets.push(`phone = '${esc(info.phone)}'`)
   if (info.total_spaces !== null && info.total_spaces > 0)
     sets.push(`total_spaces = ${info.total_spaces}`)

@@ -27,4 +27,17 @@ describe('공식 요금 조건의 경계', () => {
     for (const minutes of [0, -1, NaN, Infinity])
       expect(estimateVerifiedFee(ifc, minutes)).toBeNull()
   })
+  it.each([
+    ['KA-1869470080', 3000, 6000],
+    ['KA-1512554530', 3000, 9000],
+    ['KA-615967192', 6000, 12000],
+    ['KA-1716643525', 2100, 3900],
+    ['KA-17938383', 3000, 7800],
+  ] as const)('%s의 할인 전 1·2시간 요금을 공식 단위로 계산한다', (id, first, second) => {
+    const guide = getVerifiedParkingGuide(id)
+    if (!guide) throw new Error(id)
+    expect(guide.pricing.isFree).toBe(false)
+    expect(estimateVerifiedFee(guide, 60)).toBe(first)
+    expect(estimateVerifiedFee(guide, 120)).toBe(second)
+  })
 })

@@ -18,6 +18,7 @@
  * 다시 실행해도 안전하다: id 는 DB 의 MAX(id) 다음부터 발급하고, 이미 있는 slug 는 그 id 를 재사용한다.
  */
 
+import { ALL_DAY_FREE_SQL } from '../../src/server/parking-price-sql'
 import { execSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { clusterByRadius } from '../../src/lib/near/cluster'
@@ -72,7 +73,7 @@ function loadLots(c: StationCandidate): CandidateLot[] {
   const w = c.lng - BBOX_DEG
   const e = c.lng + BBOX_DEG
   const lots = d1Query<LotRow>(
-    `SELECT id, name, lat, lng, total_spaces, is_free, base_fee FROM parking_lots
+    `SELECT id, name, lat, lng, total_spaces, ${ALL_DAY_FREE_SQL} AS is_free, base_fee FROM parking_lots p
      WHERE lat BETWEEN ${s} AND ${n} AND lng BETWEEN ${w} AND ${e}`,
   )
   if (lots.length === 0) return []

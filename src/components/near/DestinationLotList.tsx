@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
-import { HourFee, PricingCell } from '@/components/wiki/RelatedParkingLotsSection'
+import { EstimatedFee, PricingCell } from '@/components/wiki/RelatedParkingLotsSection'
 import { SectionShell } from '@/components/wiki/SectionShell'
 import { getDifficultyIcon } from '@/lib/geo-utils'
-import { estimateFee } from '@/lib/parking-fee'
+import { isAllDayFree } from '@/lib/parking-fee'
 import { makeParkingSlug } from '@/lib/slug'
+import { estimateLotFee, getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { DestinationLot } from '@/types/parking'
 
 type SortKey = 'near' | 'cheap' | 'easy' | 'free'
@@ -18,7 +19,7 @@ const TABS: { key: SortKey; label: string }[] = [
 
 function hasPricing(dl: DestinationLot): boolean {
   const p = dl.lot.pricing
-  return p.isFree || p.baseTime > 0
+  return p.isFree ? isAllDayFree(p) : p.baseTime > 0
 }
 
 function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[] {
@@ -28,8 +29,8 @@ function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[] {
       return arr.sort((a, b) => a.distanceM - b.distanceM)
     case 'cheap':
       return arr.sort((a, b) => {
-        const fa = estimateFee(a.lot.pricing, 60)
-        const fb = estimateFee(b.lot.pricing, 60)
+        const fa = estimateLotFee(a.lot, 60)
+        const fb = estimateLotFee(b.lot, 60)
         if (fa === null && fb === null) return a.distanceM - b.distanceM
         if (fa === null) return 1
         if (fb === null) return -1
@@ -45,7 +46,9 @@ function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[] {
         return sb - sa || a.distanceM - b.distanceM
       })
     case 'free':
-      return arr.filter((dl) => dl.lot.pricing.isFree).sort((a, b) => a.distanceM - b.distanceM)
+      return arr
+        .filter((dl) => isAllDayFree(dl.lot.pricing))
+        .sort((a, b) => a.distanceM - b.distanceM)
   }
 }
 
@@ -64,10 +67,44 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
   const anySpaces = lots.some((dl) => dl.lot.totalSpaces > 0)
   const anyScore = lots.some((dl) => dl.lot.difficulty.score !== null)
   const noPricingCount = lots.filter((dl) => !hasPricing(dl)).length
-  const freeCount = lots.filter((dl) => dl.lot.pricing.isFree).length
+  const freeCount = lots.filter((dl) => isAllDayFree(dl.lot.pricing)).length
+  const verified = lots.flatMap(({ lot }) => {
+    const guide = getVerifiedParkingGuide(lot.id)
+    return guide ? [{ lot, guide }] : []
+  })
 
   return (
     <SectionShell title="주변 주차장 비교" sub={`${lots.length}곳 · 반경 1km`}>
+      {verified.length > 0 && (
+        <ul aria-label="공식 요금을 확인한 주차장" className="mb-4 space-y-3">
+          {verified.map(({ lot, guide }) => (
+            <li key={lot.id} className="text-sm leading-relaxed">
+              <Link
+                to="/wiki/$slug"
+                params={{ slug: makeParkingSlug(lot.name, lot.id) }}
+                className="font-bold text-ink hover:underline"
+              >
+                {lot.name}
+              </Link>
+              <p>{guide.summary}</p>
+              <p className="tabular-nums">
+                할인 전 1시간 <EstimatedFee lot={lot} /> · 2시간{' '}
+                <EstimatedFee lot={lot} minutes={120} />
+                {guide.estimateBasis && ` · ${guide.estimateBasis}`}
+              </p>
+              <a
+                href={guide.source.url}
+                className="text-xs text-primary underline underline-offset-2"
+              >
+                {guide.source.label}
+              </a>{' '}
+              <span className="text-xs text-muted-foreground">
+                · <time dateTime={guide.checkedAt}>{guide.checkedAt}</time> 확인
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="정렬">
         {TABS.filter((t) => t.key !== 'free' || freeCount > 0).map((t) => (
           <button
@@ -113,7 +150,7 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
                 )}
                 {anyPricing && !lot.pricing.isFree && lot.pricing.baseTime > 0 && (
                   <span>
-                    1시간 <HourFee lot={lot} />
+                    1시간 <EstimatedFee lot={lot} />
                   </span>
                 )}
                 {anySpaces && lot.totalSpaces > 0 && <span>{lot.totalSpaces}면</span>}
@@ -165,13 +202,7 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
                   )}
                   {anyPricing && (
                     <td className="py-2.5 pr-2 tabular-nums">
-                      {lot.pricing.isFree ? (
-                        <span className="text-green-700">0원</span>
-                      ) : lot.pricing.baseTime > 0 ? (
-                        <HourFee lot={lot} />
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
+                      <EstimatedFee lot={lot} />
                     </td>
                   )}
                   {anySpaces && (

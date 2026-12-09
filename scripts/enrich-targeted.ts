@@ -12,6 +12,7 @@
  *
  * 환경변수: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, ANTHROPIC_API_KEY
  */
+import { blogPricingAssignments } from "./lib/blog-pricing";
 import { resolve } from "path";
 import { writeFileSync } from "fs";
 import { d1Query, d1ExecFile, isRemote } from "./lib/d1";
@@ -243,7 +244,7 @@ const EXTRACT_SYSTEM = `주차장 관련 블로그/카페 검색 결과에서 �
 
 규칙:
 - 24시간 운영이면 "00:00"~"23:59"
-- "무료"라고 명시되고 여러 블로그가 동의할 때만 is_free=1, 불확실하면 null
+- 최초 무료 시간·구매 할인·쿠폰은 notes에 적고 종일 무료 여부는 null
 - 숫자는 콤마 제거한 정수
 - 출처가 1개 뿐인 정보는 낮은 신뢰도라 null 선호`;
 
@@ -330,12 +331,7 @@ function buildLotUpdate(id: string, info: Extracted): string | null {
   if (info.saturday_end) sets.push(`saturday_end = '${esc(info.saturday_end)}'`);
   if (info.holiday_start) sets.push(`holiday_start = '${esc(info.holiday_start)}'`);
   if (info.holiday_end) sets.push(`holiday_end = '${esc(info.holiday_end)}'`);
-  if (info.is_free !== null) sets.push(`is_free = ${info.is_free}`);
-  if (info.base_time !== null) sets.push(`base_time = ${info.base_time}`);
-  if (info.base_fee !== null) sets.push(`base_fee = ${info.base_fee}`);
-  if (info.extra_time !== null) sets.push(`extra_time = ${info.extra_time}`);
-  if (info.extra_fee !== null) sets.push(`extra_fee = ${info.extra_fee}`);
-  if (info.daily_max !== null) sets.push(`daily_max = ${info.daily_max}`);
+  sets.push(...blogPricingAssignments(id, info));
   if (info.phone) sets.push(`phone = '${esc(info.phone)}'`);
   if (info.total_spaces !== null && info.total_spaces > 0) sets.push(`total_spaces = ${info.total_spaces}`);
   if (info.notes) sets.push(`notes = '${esc(info.notes)}'`);

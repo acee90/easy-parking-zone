@@ -62,7 +62,8 @@ function toDbRow(item: ApiItem): DbRow | null {
   if (!lat || !lng || lat < 33 || lat > 39 || lng < 124 || lng > 132) return null;
   if (!item.parkingLotId || !item.name) return null;
 
-  const isFree = item.oneHourPrice === 0;
+  // 시간권 가격 0은 종일 무료 근거가 아니다. 양수로 명시된 1시간 요금만 저장한다.
+  const hourlyFee = item.oneHourPrice != null && item.oneHourPrice > 0 ? item.oneHourPrice : null;
 
   return {
     id: `HP-${item.parkingLotId}`,
@@ -72,9 +73,9 @@ function toDbRow(item: ApiItem): DbRow | null {
     lat,
     lng,
     total_spaces: 0,
-    is_free: isFree ? 1 : 0,
-    base_time: !isFree && item.oneHourPrice != null ? 60 : null,
-    base_fee: !isFree && item.oneHourPrice != null ? item.oneHourPrice : null,
+    is_free: 0,
+    base_time: hourlyFee !== null ? 60 : null,
+    base_fee: hourlyFee,
     phone: null,
     payment_methods: null,
     notes: item.monthlyTicketAvailable === "y" ? "정기권 가능" : null,
@@ -93,10 +94,13 @@ function buildUpsert(row: DbRow): string {
     sqlVal(row.phone), sqlVal(row.payment_methods), sqlVal(row.notes),
   ];
   const updateSet = cols
-    .filter((c) => c !== "id")
+    .filter((c) => !["id", "is_free", "base_time", "base_fee"].includes(c))
     .map((c) => `${c} = excluded.${c}`)
     .join(", ");
-  return `INSERT INTO parking_lots (${cols.join(", ")}) VALUES (${vals.join(", ")}) ON CONFLICT(id) DO UPDATE SET ${updateSet}, updated_at = datetime('now');`;
+  return `INSERT INTO parking_lots (${cols.join(", ")}) VALUES (${vals.join(", ")}) ON CONFLICT(id) DO UPDATE SET ${updateSet},
+    is_free = CASE WHEN excluded.base_fee > 0 THEN 0 ELSE parking_lots.is_free END,
+    base_time = COALESCE(excluded.base_time, parking_lots.base_time),
+    base_fee = COALESCE(excluded.base_fee, parking_lots.base_fee), updated_at = datetime('now');`;
 }
 
 async function main() {
