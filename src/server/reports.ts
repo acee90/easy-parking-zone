@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { getDb, schema } from '@/db'
 import 'drizzle-orm'
 
@@ -76,7 +77,8 @@ export const createContentReport = createServerFn({ method: 'POST' })
 
     return input
   })
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
 
     const db = getDb()

@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { and, count, eq, gt, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import { createAuth } from '@/lib/auth'
@@ -31,7 +32,8 @@ export const fetchUserReviews = createServerFn({ method: 'GET' })
     (input: { parkingLotId: string; limit?: number }): { parkingLotId: string; limit?: number } =>
       input,
   )
-  .handler(async ({ data, request }): Promise<UserReview[]> => {
+  .handler(async ({ data }): Promise<UserReview[]> => {
+    const request = getRequest()
     const db = getDb()
     const currentUserId = request ? await getSessionUserId(request) : null
     const limit = data.limit ?? 20
@@ -95,7 +97,8 @@ export const createReview = createServerFn({ method: 'POST' })
       throw new Error('점수는 0.5 ~ 5.0 (0.5 단위)')
     return input
   })
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     const db = getDb()
     const userId = request ? await getSessionUserId(request) : null
 
@@ -160,7 +163,8 @@ export const createReview = createServerFn({ method: 'POST' })
 /** 리뷰 삭제 (본인만) */
 export const deleteReview = createServerFn({ method: 'POST' })
   .inputValidator((input: { reviewId: number }): { reviewId: number } => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     const userId = request ? await getSessionUserId(request) : null
     if (!userId) throw new Error('로그인 필요')
 

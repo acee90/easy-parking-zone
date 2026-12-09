@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { and, count, desc, eq, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import {
@@ -230,7 +231,8 @@ export const fetchParkingDetail = createServerFn({ method: 'GET' })
       throw new Error('invalid id')
     return input
   })
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     await checkRateLimit(env.RATE_LIMITER_DETAIL, request)
 
     const db = getDb()

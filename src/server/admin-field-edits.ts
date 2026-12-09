@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import { createAuth } from '@/lib/auth'
@@ -56,7 +57,8 @@ export const fetchFieldEdits = createServerFn({ method: 'GET' })
       page: Math.max(1, input.page ?? 1),
     }),
   )
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     await requireAdmin(request)
     const db = getDb()
     const offset = (data.page - 1) * PAGE_SIZE
@@ -118,7 +120,8 @@ export const reviewFieldEdit = createServerFn({ method: 'POST' })
     if (input.action !== 'pick' && input.action !== 'reject') throw new Error('잘못된 동작')
     return input
   })
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     const adminUserId = await requireAdmin(request)
     const db = getDb()
 
@@ -167,17 +170,16 @@ export const reviewFieldEdit = createServerFn({ method: 'POST' })
   })
 
 /** 관리자 화면 배지용 — 대기 건수 */
-export const fetchFieldEditStats = createServerFn({ method: 'GET' }).handler(
-  async ({ request }) => {
-    await requireAdmin(request)
-    const db = getDb()
-    const rows = await db
-      .select({ status: schema.lotFieldEdits.status, n: sql<number>`COUNT(*)` })
-      .from(schema.lotFieldEdits)
-      .groupBy(schema.lotFieldEdits.status)
-      .all()
-    const counts: Record<string, number> = {}
-    for (const r of rows) counts[r.status] = Number(r.n)
-    return { counts }
-  },
-)
+export const fetchFieldEditStats = createServerFn({ method: 'GET' }).handler(async () => {
+  const request = getRequest()
+  await requireAdmin(request)
+  const db = getDb()
+  const rows = await db
+    .select({ status: schema.lotFieldEdits.status, n: sql<number>`COUNT(*)` })
+    .from(schema.lotFieldEdits)
+    .groupBy(schema.lotFieldEdits.status)
+    .all()
+  const counts: Record<string, number> = {}
+  for (const r of rows) counts[r.status] = Number(r.n)
+  return { counts }
+})

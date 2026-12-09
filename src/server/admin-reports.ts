@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { eq, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import { createAuth } from '@/lib/auth'
@@ -57,7 +58,8 @@ export const fetchContentReports = createServerFn({ method: 'GET' })
       limit?: number
     }) => input,
   )
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     await requireAdmin(request)
 
@@ -142,7 +144,8 @@ export const fetchContentReports = createServerFn({ method: 'GET' })
   })
 
 /** 신고 통계 */
-export const fetchReportStats = createServerFn({ method: 'GET' }).handler(async ({ request }) => {
+export const fetchReportStats = createServerFn({ method: 'GET' }).handler(async () => {
+  const request = getRequest()
   if (!request) throw new Error('서버 요청 필요')
   await requireAdmin(request)
 
@@ -166,7 +169,8 @@ export const resolveReport = createServerFn({ method: 'POST' })
   .inputValidator(
     (input: { reportId: number; action: 'resolve' | 'dismiss'; adminNote?: string }) => input,
   )
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('서버 요청 필요')
     const adminId = await requireAdmin(request)
 

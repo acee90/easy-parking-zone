@@ -52,6 +52,7 @@ export const Route = createFileRoute('/map')({
   head: () => ({
     meta: [
       { title: '주차장 지도 | 쉬운주차장' },
+      { name: 'robots', content: 'noindex, follow' },
       {
         name: 'description',
         content: '지도에서 주변 주차장의 위치와 요금, 운영시간, 주차 난이도를 확인하세요.',

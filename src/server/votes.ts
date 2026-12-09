@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { setResponseHeader } from '@tanstack/react-start/server'
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { and, eq, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import { createAuth } from '@/lib/auth'
@@ -39,7 +39,8 @@ export interface VoteSummary {
 /** 주차장 투표/북마크 현황 조회 */
 export const fetchVoteSummary = createServerFn({ method: 'GET' })
   .inputValidator((input: { parkingLotId: string }): { parkingLotId: string } => input)
-  .handler(async ({ data, request }): Promise<VoteSummary> => {
+  .handler(async ({ data }): Promise<VoteSummary> => {
+    const request = getRequest()
     const db = getDb()
     const userId = request ? await getSessionUserId(request) : null
     const anonId = request ? ensureAnonId(request) : null
@@ -104,7 +105,8 @@ export const toggleVote = createServerFn({ method: 'POST' })
       voteType: 'up' | 'down'
     } => input,
   )
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     if (!request) throw new Error('투표할 수 없습니다')
     const userId = await getSessionUserId(request)
     const anonId = ensureAnonId(request)
@@ -158,7 +160,8 @@ export const toggleVote = createServerFn({ method: 'POST' })
 /** 북마크 토글 */
 export const toggleBookmark = createServerFn({ method: 'POST' })
   .inputValidator((input: { parkingLotId: string }): { parkingLotId: string } => input)
-  .handler(async ({ data, request }) => {
+  .handler(async ({ data }) => {
+    const request = getRequest()
     const userId = request ? await getSessionUserId(request) : null
     if (!userId) throw new Error('로그인 필요')
 

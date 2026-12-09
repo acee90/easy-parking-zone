@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { eq, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import { createAuth } from '@/lib/auth'
@@ -61,7 +62,8 @@ export const submitFieldEdit = createServerFn({ method: 'POST' })
     }
     return input
   })
-  .handler(async ({ data, request }): Promise<SubmitFieldEditResult> => {
+  .handler(async ({ data }): Promise<SubmitFieldEditResult> => {
+    const request = getRequest()
     await checkRateLimit(
       env.RATE_LIMITER_EDIT,
       request,
