@@ -6,8 +6,8 @@ import { z } from 'zod'
 import { getDb } from '@/db'
 import { getRegionByLabel } from '@/lib/parking-regions'
 import { makeParkingSlug } from '@/lib/slug'
+import { cachedJson } from '@/server/cache-json'
 import { INDEXABLE_LOT_SQL } from '@/server/indexable-lot'
-import { type ParkingLotRow, rowToParkingLot } from '@/server/transforms'
 
 const allLotsSearchSchema = z.object({
   // page=0/음수는 min(1) 실패 → catch(1)로 보정 (OFFSET 음수/크롤 트랩 방지)
@@ -68,9 +68,7 @@ const fetchAllLots = createServerFn({ method: 'GET' })
     const prefixes = regionDef ? regionDef.prefixes : region ? [region] : []
 
     // 사용자 입력은 drizzle sql 템플릿으로 파라미터 바인딩 (주입 방지 + ? 바인딩 정상화).
-    // 색인 대상만 나열한다. 이 목록이 크롤러가 lot 페이지를 찾는 유일한 경로라,
-    // 여기에 noindex lot 을 실으면 크롤 예산이 "가져가서 noindex 임을 확인"하는 데 쓰인다.
-    // sitemap 과 같은 술어를 써서 두 집합이 어긋나지 않게 한다.
+    // 사이트맵과 같은 조건으로 상세 페이지를 연결한다.
     const conditions: SQL[] = [sql.raw(INDEXABLE_LOT_SQL)]
     if (prefixes.length > 0) {
       conditions.push(
@@ -86,30 +84,29 @@ const fetchAllLots = createServerFn({ method: 'GET' })
     }
     const whereClause = sql`WHERE ${sql.join(conditions, sql` AND `)}`
 
-    const rows = await db.all(sql`
-      SELECT p.*,
-        s.final_score AS avg_score,
-        COALESCE(s.review_count, 0) AS review_count,
-        s.reliability
-      FROM parking_lots p
-      LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-      ${whereClause}
-      ORDER BY COALESCE(s.final_score, 0) DESC, p.total_spaces DESC, p.id
-      LIMIT ${PAGE_SIZE} OFFSET ${offset}
+    const loadIds = async () => {
+      const rows = await db.all<{ id: string }>(sql`
+        SELECT p.id FROM parking_lots p
+        LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
+        ${whereClause}
+        ORDER BY COALESCE(s.final_score, 0) DESC, p.total_spaces DESC, p.id
+      `)
+      return rows.map((row) => row.id)
+    }
+    // 전국 목록은 모든 페이지가 같은 정렬과 총수를 한 시간 동안 공유한다.
+    const ids =
+      region || district ? await loadIds() : await cachedJson('wiki-all-ids-v1', 3600, loadIds)
+    const pageIds = ids.slice(offset, offset + PAGE_SIZE)
+    const lots = await db.all<{ id: string; name: string; address: string }>(sql`
+      SELECT p.id, p.name, p.address
+      FROM json_each(${JSON.stringify(pageIds)}) AS page
+      JOIN parking_lots p ON p.id = page.value
+      ORDER BY page.key
     `)
 
-    // 술어가 s.ai_summary 를 참조하므로 개수 쿼리에도 같은 JOIN 이 필요하다.
-    const countRow = (await db.get(
-      sql`SELECT COUNT(*) AS count
-          FROM parking_lots p
-          LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-          ${whereClause}`,
-    )) as { count: number } | null
-    const totalCount = Number(countRow?.count ?? 0)
-
     return {
-      lots: (rows as unknown as ParkingLotRow[]).map(rowToParkingLot),
-      totalCount,
+      lots,
+      totalCount: ids.length,
       page,
       pageSize: PAGE_SIZE,
       region,
