@@ -25,8 +25,6 @@ const SITE_BASE = 'https://easy-parking.xyz'
 type RegionParkingLot = ParkingLot & {
   contentCounts: {
     reviews: number
-    media: number
-    web: number
   }
 }
 
@@ -39,14 +37,10 @@ const LOT_SELECT = `SELECT p.*,
   s.final_score as avg_score,
   COALESCE(s.review_count, 0) as review_count,
   s.reliability,
-  (SELECT COUNT(*) FROM user_reviews ur WHERE ur.parking_lot_id = p.id AND ur.is_seed = 0) as real_review_count,
-  (SELECT COUNT(*) FROM parking_media pm WHERE pm.parking_lot_id = p.id) as media_count,
-  (SELECT COUNT(*) FROM web_sources ws WHERE ws.parking_lot_id = p.id AND ws.relevance_score >= 40) as web_count`
+  (SELECT COUNT(*) FROM user_reviews ur WHERE ur.parking_lot_id = p.id AND ur.is_seed = 0) as real_review_count`
 
 type RegionParkingLotRow = ParkingLotRow & {
   real_review_count?: number | null
-  media_count?: number | null
-  web_count?: number | null
 }
 
 function toLots(rows: unknown[]): RegionParkingLot[] {
@@ -54,8 +48,6 @@ function toLots(rows: unknown[]): RegionParkingLot[] {
     ...rowToParkingLot(row),
     contentCounts: {
       reviews: Number(row.real_review_count ?? 0),
-      media: Number(row.media_count ?? 0),
-      web: Number(row.web_count ?? 0),
     },
   }))
 }
@@ -69,7 +61,7 @@ const fetchRegionHub = createServerFn({ method: 'GET' })
     const region = getRegionByLabel(regionLabel)
     if (!region) throw notFound()
     // 캐시 없이 TTFB 중앙 1.46s 였다 (09-14, 17개). 순위·집계는 크론 주기로만 바뀐다
-    return cachedJson(`region-hub-v3/${encodeURIComponent(region.label)}`, 3600, () =>
+    return cachedJson(`region-hub-v4/${encodeURIComponent(region.label)}`, 3600, () =>
       loadRegionHub(region),
     )
   })
@@ -125,19 +117,6 @@ async function loadRegionHub(region: ParkingRegion) {
     ),
   )
 
-  const popularRows = await db.all(
-    sql.raw(
-      `${LOT_SELECT}
-        FROM parking_lots p
-        JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-        WHERE (${regionWhere})
-          AND (SELECT COUNT(*) FROM web_sources ws
-               WHERE ws.parking_lot_id = p.id AND ws.relevance_score >= 40) > 0
-        ORDER BY web_count DESC
-        LIMIT 24`,
-    ),
-  )
-
   const freeRows = await db.all(
     sql.raw(
       `${LOT_SELECT}
@@ -147,7 +126,7 @@ async function loadRegionHub(region: ParkingRegion) {
           AND (
             p.total_spaces >= 100
             OR p.curation_reason IS NOT NULL
-            OR EXISTS (SELECT 1 FROM web_sources ws WHERE ws.parking_lot_id = p.id)
+            OR s.ai_summary IS NOT NULL
           )
         ORDER BY
           CASE WHEN p.curation_reason IS NOT NULL THEN 1 ELSE 0 END DESC,
@@ -188,7 +167,6 @@ async function loadRegionHub(region: ParkingRegion) {
     stats,
     // 이름 품질 게이트로 걸러낸 뒤 9개 (D-4) — 쿼리는 걸러질 몫까지 24개를 뽑는다
     easy: curateLots(toLots(easyRows), 9),
-    popular: curateLots(toLots(popularRows), 9),
     free: curateLots(toLots(freeRows), 9),
   }
 }
@@ -223,7 +201,7 @@ export const Route = createFileRoute('/wiki/region/$region')({
 })
 
 function RegionHubPage() {
-  const { label, lotCount, reviewCount, destinations, districts, stats, easy, popular, free } =
+  const { label, lotCount, reviewCount, destinations, districts, stats, easy, free } =
     Route.useLoaderData()
   // head links가 SSR 직렬화되지 않아 canonical은 React 19 metadata hoisting으로 렌더.
   const canonicalUrl = buildRegionCanonical(label)
@@ -328,11 +306,6 @@ function RegionHubPage() {
             lots={easy}
             layout="carousel"
             className="md:col-span-2"
-          />
-          <RankingSection
-            title={`${label} 웹에서 많이 언급된 주차장`}
-            description="블로그/커뮤니티에서 자주 언급되는 주차장"
-            lots={popular}
           />
           <RankingSection
             title={`${label} 무료 주차장`}

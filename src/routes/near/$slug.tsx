@@ -2,7 +2,6 @@ import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-route
 import { buildDestinationFaq, DestinationFaq } from '@/components/near/DestinationFaq'
 import { DestinationHero } from '@/components/near/DestinationHero'
 import { DestinationLotList } from '@/components/near/DestinationLotList'
-import { DestinationSnippets } from '@/components/near/DestinationSnippets'
 import { EasiestPicks, pickEasiest } from '@/components/near/EasiestPicks'
 import { WikiMiniMap } from '@/components/WikiMiniMap'
 import { SectionShell } from '@/components/wiki/SectionShell'
@@ -16,11 +15,7 @@ import {
 import { isAllDayFree } from '@/lib/parking-fee'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { parseDestinationIdFromSlug } from '@/lib/slug'
-import {
-  fetchDestination,
-  fetchDestinationLots,
-  fetchDestinationSnippets,
-} from '@/server/destinations'
+import { fetchDestination, fetchDestinationLots } from '@/server/destinations'
 
 /**
  * 목적지 페이지 /near/{목적지} (#166)
@@ -37,10 +32,7 @@ export const Route = createFileRoute('/near/$slug')({
     if (params.slug !== dest.slug) {
       throw redirect({ to: '/near/$slug', params: { slug: dest.slug }, statusCode: 301 })
     }
-    const [lots, snippets] = await Promise.all([
-      fetchDestinationLots({ data: { destinationId: id } }),
-      fetchDestinationSnippets({ data: { destinationId: id } }),
-    ])
+    const lots = await fetchDestinationLots({ data: { destinationId: id } })
     return {
       dest: {
         ...dest,
@@ -48,7 +40,6 @@ export const Route = createFileRoute('/near/$slug')({
         freeCount: lots.filter(({ lot }) => isAllDayFree(lot.pricing)).length,
       },
       lots,
-      snippets,
     }
   },
   head: ({ loaderData }) => {
@@ -86,7 +77,7 @@ export const Route = createFileRoute('/near/$slug')({
 })
 
 function DestinationPage() {
-  const { dest, lots, snippets } = Route.useLoaderData()
+  const { dest, lots } = Route.useLoaderData()
   const region = getRegionForAddress(dest.address) ?? getRegionForAddress(lots[0]?.lot.address)
   const easiest = pickEasiest(lots)
   const faq = buildDestinationFaq(dest, lots, easiest[0])
@@ -140,7 +131,6 @@ function DestinationPage() {
               </div>
             )}
           </SectionShell>
-          <DestinationSnippets posts={snippets} destName={dest.name} />
           <DestinationFaq items={faq} />
         </div>
       </div>

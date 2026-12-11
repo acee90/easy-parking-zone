@@ -7,7 +7,6 @@ import { authClient } from '@/lib/auth-client'
 interface SiteStats {
   parkingLots: number
   reviews: number
-  mediaPosts: number
 }
 
 interface HeaderProps {
@@ -154,10 +153,6 @@ export function Header({ active = 'home', showSearch, siteStats }: HeaderProps) 
             </span>
             <span>
               리뷰 <strong className="text-foreground">{formatCount(siteStats.reviews)}</strong>
-            </span>
-            <span>
-              영상/포스팅{' '}
-              <strong className="text-foreground">{formatCount(siteStats.mediaPosts)}</strong>
             </span>
           </div>
         )}

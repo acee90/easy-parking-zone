@@ -23,8 +23,6 @@ interface RegionCount {
 type WikiParkingLot = ParkingLot & {
   contentCounts: {
     reviews: number
-    media: number
-    web: number
   }
 }
 
@@ -32,14 +30,10 @@ const LOT_SELECT = `SELECT p.*,
   s.final_score as avg_score,
   COALESCE(s.review_count, 0) as review_count,
   s.reliability,
-  (SELECT COUNT(*) FROM user_reviews ur WHERE ur.parking_lot_id = p.id AND ur.is_seed = 0) as real_review_count,
-  (SELECT COUNT(*) FROM parking_media pm WHERE pm.parking_lot_id = p.id) as media_count,
-  (SELECT COUNT(*) FROM web_sources ws WHERE ws.parking_lot_id = p.id AND ws.relevance_score >= 40 AND ws.filter_passed_v2 IS NOT 0) as web_count`
+  (SELECT COUNT(*) FROM user_reviews ur WHERE ur.parking_lot_id = p.id AND ur.is_seed = 0) as real_review_count`
 
 type WikiParkingLotRow = ParkingLotRow & {
   real_review_count?: number | null
-  media_count?: number | null
-  web_count?: number | null
 }
 
 function toLots(rows: unknown[]): WikiParkingLot[] {
@@ -47,8 +41,6 @@ function toLots(rows: unknown[]): WikiParkingLot[] {
     ...rowToParkingLot(row),
     contentCounts: {
       reviews: Number(row.real_review_count ?? 0),
-      media: Number(row.media_count ?? 0),
-      web: Number(row.web_count ?? 0),
     },
   }))
 }
@@ -93,32 +85,12 @@ async function loadWikiHome() {
         AND (
           p.total_spaces >= 100
           OR p.curation_reason IS NOT NULL
-          OR EXISTS (SELECT 1 FROM web_sources ws WHERE ws.parking_lot_id = p.id)
+          OR s.ai_summary IS NOT NULL
         )
       ORDER BY
         CASE WHEN p.curation_reason IS NOT NULL THEN 1 ELSE 0 END DESC,
         COALESCE(s.final_score, 0) DESC,
         p.total_spaces DESC
-      LIMIT ${POOL}`,
-    ),
-  )
-
-  // 웹에서 많이 언급된 주차장 (광고 제외)
-  const popularRows = await db.all(
-    sql.raw(
-      `SELECT p.*,
-        s.final_score as avg_score,
-        COALESCE(s.review_count, 0) as review_count,
-        s.reliability,
-        (SELECT COUNT(*) FROM user_reviews ur WHERE ur.parking_lot_id = p.id AND ur.is_seed = 0) as real_review_count,
-        (SELECT COUNT(*) FROM parking_media pm WHERE pm.parking_lot_id = p.id) as media_count,
-        (SELECT COUNT(*) FROM web_sources ws
-         WHERE ws.parking_lot_id = p.id AND ws.relevance_score >= 40 AND ws.filter_passed_v2 IS NOT 0) as web_count
-      FROM parking_lots p
-      JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-      WHERE (SELECT COUNT(*) FROM web_sources ws
-             WHERE ws.parking_lot_id = p.id AND ws.relevance_score >= 40 AND ws.filter_passed_v2 IS NOT 0) > 0
-      ORDER BY web_count DESC
       LIMIT ${POOL}`,
     ),
   )
@@ -163,7 +135,6 @@ async function loadWikiHome() {
     spacious: curateLots(toLots(spaciousRows), 12),
     easy: curateLots(toLots(easyRows), 12),
     free: curateLots(toLots(freeRows), 12),
-    popular: curateLots(toLots(popularRows), 16),
     recentlyReviewed: toLots(recentlyReviewedRows),
     regions,
     siteStats,
@@ -172,7 +143,7 @@ async function loadWikiHome() {
 
 // 조회 1회에 섹션 쿼리만 약 25만 행을 읽고 TTFB 1.7~2.3s 였다 (09-11). 순위는 크론 주기로만 바뀐다
 const fetchWikiHome = createServerFn({ method: 'GET' }).handler(() =>
-  cachedJson('wiki-home-v2', 3600, loadWikiHome),
+  cachedJson('wiki-home-v3', 3600, loadWikiHome),
 )
 
 export const Route = createFileRoute('/wiki/')({
@@ -218,8 +189,7 @@ export const Route = createFileRoute('/wiki/')({
 })
 
 function WikiHomePage() {
-  const { spacious, easy, free, popular, recentlyReviewed, regions, siteStats } =
-    Route.useLoaderData()
+  const { spacious, easy, free, recentlyReviewed, regions, siteStats } = Route.useLoaderData()
 
   return (
     <div className="min-h-screen bg-zinc-100">
@@ -261,13 +231,6 @@ function WikiHomePage() {
             title="최근 리뷰 달린 주차장"
             description="사용자 리뷰가 최근에 등록된 주차장"
             lots={recentlyReviewed}
-            layout="carousel"
-            className="md:col-span-2"
-          />
-          <RankingSection
-            title="웹에서 많이 언급된 주차장"
-            description="블로그/커뮤니티에서 자주 언급되는 주차장"
-            lots={popular}
             layout="carousel"
             className="md:col-span-2"
           />
@@ -351,11 +314,7 @@ function formatCount(n: number): string {
   return n.toLocaleString()
 }
 
-function SiteStatsBar({
-  siteStats,
-}: {
-  siteStats: { parkingLots: number; reviews: number; mediaPosts: number }
-}) {
+function SiteStatsBar({ siteStats }: { siteStats: { parkingLots: number; reviews: number } }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-sm text-muted-foreground">
       <span>
@@ -368,12 +327,6 @@ function SiteStatsBar({
         리뷰{' '}
         <strong className="font-semibold tabular-nums text-foreground">
           {formatCount(siteStats.reviews)}
-        </strong>
-      </span>
-      <span>
-        영상/포스팅{' '}
-        <strong className="font-semibold tabular-nums text-foreground">
-          {formatCount(siteStats.mediaPosts)}
         </strong>
       </span>
     </div>

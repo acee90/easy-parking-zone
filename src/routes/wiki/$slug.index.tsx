@@ -3,7 +3,6 @@ import { ChevronRight } from 'lucide-react'
 import { ParkingReputationSections } from '@/components/ParkingReputationSections'
 import { AlternativeLotsSection } from '@/components/wiki/AlternativeLotsSection'
 import { DestinationsForLotSection } from '@/components/wiki/DestinationsForLotSection'
-import { EvaluationSection } from '@/components/wiki/EvaluationSection'
 import { FaqSection } from '@/components/wiki/FaqSection'
 import { FeeCalculatorSection } from '@/components/wiki/FeeCalculatorSection'
 import { LotHeroSection } from '@/components/wiki/LotHeroSection'
@@ -11,7 +10,6 @@ import { LotLocationSection } from '@/components/wiki/LotLocationSection'
 import { NearbyPlacesSection } from '@/components/wiki/NearbyPlacesSection'
 import { RelatedParkingLotsSection } from '@/components/wiki/RelatedParkingLotsSection'
 import { VerifiedParkingGuideSection } from '@/components/wiki/VerifiedParkingGuideSection'
-import { WebSourceListSection } from '@/components/wiki/WebSourceListSection'
 import { DEFAULT_FIELD_SOURCES, stripUnverifiedEdits } from '@/lib/lot-field-groups'
 import {
   buildBreadcrumbJsonLd,
@@ -30,25 +28,14 @@ export const Route = createFileRoute('/wiki/$slug/')({
 })
 
 function WikiDetailPage() {
-  const {
-    lot,
-    nearbyPlaces,
-    reviews,
-    tabCounts,
-    relatedLots,
-    webSentiment,
-    webSources,
-    alternativeLots,
-    destinations,
-  } = parentRoute.useLoaderData()
+  const { lot, nearbyPlaces, reviews, tabCounts, relatedLots, destinations } =
+    parentRoute.useLoaderData()
 
   const router = useRouter()
   const verifiedGuide = getVerifiedParkingGuide(lot.id)
   const summary = verifiedGuide ? undefined : lot.aiSummary
   const pricingTip = verifiedGuide ? undefined : lot.aiTipPricing
   const slug = makeParkingSlug(lot.name, lot.id)
-  // 읽은 글이 0건이면 태그가 있어도 분위기를 열지 않는다 — EvaluationSection 과 같은 기준
-  const hasSentiment = webSentiment !== null && webSentiment.count > 0
   // TanStack Start head API의 links/scripts가 SSR HTML에 직렬화 안 되어
   // React 19 metadata hoisting으로 head에 inject한다.
   const canonicalUrl = getParkingCanonicalUrl(lot)
@@ -121,9 +108,6 @@ function WikiDetailPage() {
             <LotHeroSection
               lot={lot}
               realReviewCount={tabCounts.realReviews ?? 0}
-              // `webSources.sources.length` 는 LIMIT 30 페이지 크기다 — 개수가 아니다.
-              // `tabCounts.blog` 가 같은 필터(relevance≥40 · 애그리게이터 제외)의 전체 수.
-              webCount={tabCounts.blog ?? 0}
               fieldSources={lot.fieldSources ?? DEFAULT_FIELD_SOURCES}
               // 즉시 반영된 제보는 라우터를 다시 읽어 그 자리에서 값이 선다 (나무위키식)
               onEdited={() => router.invalidate()}
@@ -133,26 +117,14 @@ function WikiDetailPage() {
           {/* 페이지 순서(2026-09-04): 요금·점수 히어로 → AI 후기 요약 → 실제 후기 → 일반 정보.
               중요한 순서대로다. 위치·요금 계산·주변 비교는 "갈지 말지" 정한 뒤에 보는 값이다. */}
 
-          {/* 후기 종합 — 가장 읽을 값이 있는 블록이라 지표 바로 다음에 둔다.
-              팁 3종 중 방문·대안은 예전엔 여기 나란히 쌓아 4개짜리 글 벽이 됐다 — 각자
-              연관 섹션(위치·대안 목록)으로 옮겼다. 요금 팁은 후기 종합만큼 바로 필요한
-              정보라 여기 같이 둔다.
-              웹 후기 분위기(막대·자주 나온 말)는 예전엔 「평가」 섹션에서 이용자 별점과
-              나란히 그렸다. 점수는 히어로 「쉬움 점수」 하나로 합쳤고, 여기서는 그 근거만 보인다. */}
           {verifiedGuide && <VerifiedParkingGuideSection guide={verifiedGuide} />}
 
-          {(summary || pricingTip || hasSentiment) && (
+          {(summary || pricingTip) && (
             <section className="flex flex-col">
               <div className="mb-[11px] flex flex-wrap items-center justify-between gap-2.5">
                 <h2 className="m-0 text-[17px] font-extrabold tracking-[-0.015em] text-ink">
                   후기 종합
                 </h2>
-                {(tabCounts.blog ?? 0) > 0 && (
-                  // 목록(sources)은 30건에서 잘리므로 길이를 세지 않는다 — 히어로 캡션과 같은 값
-                  <span className="text-[11.5px] tabular-nums text-muted-foreground">
-                    후기 {(tabCounts.blog ?? 0).toLocaleString()}건 정리
-                  </span>
-                )}
               </div>
               {summary && (
                 // 페이지의 핵심 문단이다. 본문과 같은 크기로 두면 그냥 지나친다.
@@ -168,7 +140,6 @@ function WikiDetailPage() {
                   {pricingTip}
                 </div>
               )}
-              <EvaluationSection sentiment={webSentiment} />
             </section>
           )}
 
@@ -199,11 +170,8 @@ function WikiDetailPage() {
             loader가 이미 8곳의 요금·면수·좌표를 들고 있어 추가 조회가 없다. */}
           <RelatedParkingLotsSection lot={lot} lots={relatedLots} />
 
-          {/* 후기에서 함께 언급된 주차장 — "여기 말고 어디" 계열이라 비교표 바로 뒤에 둔다.
-            우리 DB 와 이름이 정확히 맞고 3km 이내인 것만 저장돼 있다.
-            대안 팁도 같은 주제라 여기 함께 둔다. */}
           <AlternativeLotsSection
-            items={alternativeLots}
+            items={[]}
             tip={verifiedGuide ? undefined : lot.aiTipAlternative}
           />
 
@@ -214,14 +182,6 @@ function WikiDetailPage() {
           {/* 자주 묻는 질문 — 우리가 쓴 문답이라 근거 목록보다 앞에 둔다 */}
           <FaqSection lot={lot} relatedLots={relatedLots} />
 
-          {/* 참고한 웹 글 — 제목·도메인·날짜·링크만. 기본 접힘.
-            원문은 한 조각도 그리지 않는다(저작권 + 긁어온 글 재게시 회피).
-            근거 목록이라 페이지 맨 끝이다. */}
-          <WebSourceListSection
-            sources={webSources.sources}
-            excludedCount={webSources.excludedCount}
-            totalCount={tabCounts.blog ?? 0}
-          />
           {/* 주변 갈만한 곳 — 사이드바를 없앴다. 시안은 단일 흐름이다 */}
           {nearbyPlaces.length > 0 && <NearbyPlacesSection places={nearbyPlaces} />}
         </div>

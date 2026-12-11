@@ -53,13 +53,11 @@ export function ParkingDetailPanel({ lot }: ParkingDetailPanelProps) {
     !verifiedGuide && Boolean(lot.aiTipPricing || lot.aiTipVisit || lot.aiTipAlternative)
   const hasContentAbove = Boolean(summary) || hasAiTips
 
-  const [tabCounts, setTabCounts] = useState<{ reviews: number; blog: number; media: number }>({
+  const [tabCounts, setTabCounts] = useState<{ reviews: number }>({
     reviews: 0,
-    blog: 0,
-    media: 0,
   })
 
-  // 개수를 받기 전엔 아래 리뷰·영상·글 블록을 그리지 않는다 — 빈 lot 은 받은 뒤 접힌다 (D-3)
+  // 개수를 받기 전엔 아래 리뷰 블록을 그리지 않는다 — 빈 lot 은 받은 뒤 접힌다 (D-3)
   const [tabCountsReady, setTabCountsReady] = useState(false)
   // 개수 조회가 실패하면 접지 않는다 — 0으로 보고 접으면 글이 있는 lot 에 「없어요」가 뜬다
   const [tabCountsFailed, setTabCountsFailed] = useState(false)
@@ -144,18 +142,6 @@ export function ParkingDetailPanel({ lot }: ParkingDetailPanelProps) {
                     <div className="text-xs font-medium text-muted-foreground">리뷰</div>
                     <div className="mt-2 text-2xl font-black leading-none tabular-nums">
                       {tabCounts.reviews}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-muted-foreground">영상</div>
-                    <div className="mt-2 text-2xl font-black leading-none tabular-nums">
-                      {tabCounts.media}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-muted-foreground">블로그</div>
-                    <div className="mt-2 text-2xl font-black leading-none tabular-nums">
-                      {tabCounts.blog}
                     </div>
                   </div>
                 </div>
@@ -310,7 +296,7 @@ export function ParkingDetailPanel({ lot }: ParkingDetailPanelProps) {
             </div>
           </section>
 
-          {/* 리뷰/영상/블로그 — 위키 톤 캐로셀 */}
+          {/* 리뷰 — 위키 톤 캐로셀 */}
           <section className="pt-2">
             <ParkingReputationSections
               lotId={lot.id}

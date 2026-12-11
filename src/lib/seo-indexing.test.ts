@@ -33,16 +33,14 @@ function makeLot(overrides: Partial<ParkingLot> = {}): ParkingLot {
 }
 
 describe('shouldIndexParkingDetail', () => {
-  it('외부 콘텐츠가 있으면 기본 정보가 적어도 색인 허용', () => {
-    expect(shouldIndexParkingDetail(makeLot(), { reviews: 0, blog: 1, media: 0 })).toBe(true)
+  it('이용자 리뷰가 있으면 기본 정보가 적어도 색인 허용', () => {
+    expect(shouldIndexParkingDetail(makeLot(), { reviews: 1 })).toBe(true)
   })
 
   it('AI 요약이나 큐레이션 문구가 있으면 색인 허용', () => {
     expect(
       shouldIndexParkingDetail(makeLot({ aiSummary: '방문 전 참고할 만한 주차 팁입니다.' }), {
         reviews: 0,
-        blog: 0,
-        media: 0,
       }),
     ).toBe(true)
   })
@@ -65,10 +63,10 @@ describe('shouldIndexParkingDetail', () => {
     })
 
     expect(getParkingDetailSeoSignalCount(lot)).toBe(3)
-    expect(shouldIndexParkingDetail(lot, { reviews: 0, blog: 0, media: 0 })).toBe(true)
+    expect(shouldIndexParkingDetail(lot, { reviews: 0 })).toBe(true)
   })
 
   it('이름/주소/좌표뿐인 thin 상세는 noindex 유지', () => {
-    expect(shouldIndexParkingDetail(makeLot(), { reviews: 0, blog: 0, media: 0 })).toBe(false)
+    expect(shouldIndexParkingDetail(makeLot(), { reviews: 0 })).toBe(false)
   })
 })

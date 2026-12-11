@@ -64,7 +64,7 @@ interface CreateReportInput {
 /** 콘텐츠 신고 생성 (비로그인 가능) */
 export const createContentReport = createServerFn({ method: 'POST' })
   .inputValidator((input: CreateReportInput): CreateReportInput => {
-    const validTypes: ReportTargetType[] = ['web_source', 'media', 'review']
+    const validTypes: ReportTargetType[] = ['review']
     if (!validTypes.includes(input.targetType)) throw new Error('잘못된 신고 유형')
     if (!input.targetId || !input.parkingLotId) throw new Error('필수 값 누락')
 

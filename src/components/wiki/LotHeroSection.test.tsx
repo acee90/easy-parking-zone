@@ -43,7 +43,7 @@ function kpiTexts(): string[] {
 
 describe('LotHeroSection KPI', () => {
   it('시간제 유료 주차장은 1시간 예상과 1일 최대를 한 칸에 담는다', () => {
-    render(<LotHeroSection lot={makeLot()} realReviewCount={0} webCount={0} />)
+    render(<LotHeroSection lot={makeLot()} realReviewCount={0} />)
     const texts = kpiTexts()
     expect(texts[0]).toContain('1시간 예상')
     expect(texts[0]).toContain('2,000')
@@ -55,7 +55,7 @@ describe('LotHeroSection KPI', () => {
   })
 
   it('두 번째 칸은 1일 최대가 아니라 운영 시간이다', () => {
-    render(<LotHeroSection lot={makeLot()} realReviewCount={0} webCount={0} />)
+    render(<LotHeroSection lot={makeLot()} realReviewCount={0} />)
     const texts = kpiTexts()
     expect(texts[1]).toContain('평일 운영')
     expect(texts[1]).toContain('09:00-21:00')
@@ -74,7 +74,6 @@ describe('LotHeroSection KPI', () => {
           },
         })}
         realReviewCount={0}
-        webCount={0}
       />,
     )
     const hours = kpiTexts().find((t) => t.includes('평일 운영')) ?? ''
@@ -93,7 +92,6 @@ describe('LotHeroSection KPI', () => {
           },
         })}
         realReviewCount={0}
-        webCount={0}
       />,
     )
     // 끝 시각 인코딩이 달라도 둘 다 24시간이라 같은 문장이 된다
@@ -112,7 +110,6 @@ describe('LotHeroSection KPI', () => {
           },
         })}
         realReviewCount={0}
-        webCount={0}
       />,
     )
     const hours = kpiTexts()[1]
@@ -132,7 +129,6 @@ describe('LotHeroSection KPI', () => {
           },
         })}
         realReviewCount={0}
-        webCount={0}
       />,
     )
     const hours = kpiTexts()[1]
@@ -156,7 +152,6 @@ describe('LotHeroSection KPI', () => {
           },
         })}
         realReviewCount={0}
-        webCount={0}
       />,
     )
     const fee = kpiTexts()[0]
@@ -178,7 +173,6 @@ describe('LotHeroSection KPI', () => {
           },
         })}
         realReviewCount={0}
-        webCount={0}
       />,
     )
     const texts = kpiTexts()
@@ -203,7 +197,6 @@ describe('LotHeroSection KPI', () => {
           },
         })}
         realReviewCount={0}
-        webCount={0}
       />,
     )
     const texts = kpiTexts()
@@ -211,54 +204,10 @@ describe('LotHeroSection KPI', () => {
     expect(fee).toContain('정보 없음')
   })
 
-  it('신호가 있으면 통합 「쉬움 점수」를 쓰고 어디서 나온 값인지 밝힌다', () => {
-    const { container } = render(
-      <LotHeroSection
-        lot={makeLot({ difficulty: { score: 2.6, reviewCount: 2, reliability: 'estimated' } })}
-        realReviewCount={2}
-        webCount={30}
-      />,
-    )
-    const score = kpiTexts().find((t) => t.includes('쉬움 점수')) ?? ''
-    expect(score).toContain('2.6')
-    expect(score).toContain('이용자 2명')
-    expect(score).toContain('참고한 글 30건')
-    // 웹 감성이 섞인 AI 추정값이다 — 별점처럼 보이면 안 된다
-    expect(score).not.toContain('/5')
-    expect(container.querySelectorAll('.fill-yellow-400')).toHaveLength(0)
-  })
-
-  it('이용자 후기 없이 웹 글만으로 점수가 섰으면 그렇게 말한다', () => {
-    render(
-      <LotHeroSection
-        lot={makeLot({ difficulty: { score: 3.6, reviewCount: 0, reliability: 'confirmed' } })}
-        realReviewCount={0}
-        webCount={51}
-      />,
-    )
-    const score = kpiTexts().find((t) => t.includes('쉬움 점수')) ?? ''
-    expect(score).toContain('3.6')
-    expect(score).toContain('참고한 글 51건')
-    expect(score).not.toContain('이용자')
-  })
-
   it('신호가 없으면 3.0 prior 를 점수처럼 내보내지 않는다', () => {
     // difficulty.score 는 3.0 이지만 기본정보만으로 만든 사전값이다.
     // 한때 이 값을 이용자 별점으로 내보내서 이용자 2명이 0.5를 준 곳이 2.3으로 나갔다.
-    render(<LotHeroSection lot={makeLot()} realReviewCount={0} webCount={0} />)
-    const score = kpiTexts().find((t) => t.includes('쉬움 점수')) ?? ''
-    expect(score).toContain('—')
-    expect(score).not.toContain('3.0')
-  })
-
-  it('약한 신호(reference)만 있어도 prior 를 내보내지 않는다', () => {
-    render(
-      <LotHeroSection
-        lot={makeLot({ difficulty: { score: 3.0, reviewCount: 0, reliability: 'reference' } })}
-        realReviewCount={0}
-        webCount={3}
-      />,
-    )
+    render(<LotHeroSection lot={makeLot()} realReviewCount={0} />)
     const score = kpiTexts().find((t) => t.includes('쉬움 점수')) ?? ''
     expect(score).toContain('—')
     expect(score).not.toContain('3.0')
@@ -269,7 +218,6 @@ describe('LotHeroSection KPI', () => {
       <LotHeroSection
         lot={makeLot({ notes: 'CGV 이용 시 최대 5시간 무료 주차 혜택 제공' })}
         realReviewCount={0}
-        webCount={0}
       />,
     )
     expect(screen.getByText('CGV 이용 시 최대 5시간 무료 주차 혜택 제공')).toBeTruthy()
@@ -277,7 +225,7 @@ describe('LotHeroSection KPI', () => {
 
   it('주차면 수를 모르면 칸을 지우지 않고 「정보 없음」으로 남긴다', () => {
     // 칸을 빼면 우리가 모르는 건지 그런 항목이 없는 건지 구분되지 않는다
-    render(<LotHeroSection lot={makeLot({ totalSpaces: 0 })} realReviewCount={0} webCount={0} />)
+    render(<LotHeroSection lot={makeLot({ totalSpaces: 0 })} realReviewCount={0} />)
     const spaces = kpiTexts().find((t) => t.includes('주차면')) ?? ''
     expect(spaces).toContain('정보 없음')
   })
@@ -294,7 +242,7 @@ describe('LotHeroSection KPI', () => {
         holiday: { start: '', end: '' },
       },
     })
-    render(<LotHeroSection lot={empty} realReviewCount={0} webCount={0} />)
+    render(<LotHeroSection lot={empty} realReviewCount={0} />)
     const texts = kpiTexts()
     expect(texts[0]).toContain('정보 없음')
     expect(texts[1]).toContain('정보 없음')
@@ -307,7 +255,7 @@ describe('LotHeroSection KPI', () => {
   // 예전엔 빈 칸이 「+ 정보 추가」 텍스트 링크였다. 값 있는 칸(연필)과 진입점이
   // 달라 보여서, 빈 칸도 같은 연필·같은 자리로 통일했다.
   it('빈 칸도 값이 있는 칸과 같은 연필 버튼으로 연다', () => {
-    render(<LotHeroSection lot={makeLot({ totalSpaces: 0 })} realReviewCount={0} webCount={0} />)
+    render(<LotHeroSection lot={makeLot({ totalSpaces: 0 })} realReviewCount={0} />)
     const spaces = kpiTexts().find((t) => t.includes('주차면')) ?? ''
     expect(spaces).not.toContain('정보 추가')
   })
@@ -316,7 +264,7 @@ describe('LotHeroSection KPI', () => {
   // 운영시간·면수가 틀린 경우엔 고칠 방법이 아예 없었다.
   it('제보 가능한 네 자리(빈 칸 포함) 모두 같은 연필로 연다', () => {
     const { container } = render(
-      <LotHeroSection lot={makeLot({ totalSpaces: 0 })} realReviewCount={0} webCount={0} />,
+      <LotHeroSection lot={makeLot({ totalSpaces: 0 })} realReviewCount={0} />,
     )
     const cells = [...(container.querySelector('[data-testid="kpi-grid"] > div')?.children ?? [])]
     expect(cells[0].querySelector('[aria-label="1시간 예상 수정 제안"]')).toBeTruthy()
@@ -330,9 +278,7 @@ describe('LotHeroSection KPI', () => {
   // 칸 전체가 버튼이면 읽으려고 짚은 손가락에 폼이 열리고, `<button>` 과 `<div>` 의
   // 기본 정렬이 달라 「쉬움 점수」 칸과 글줄이 어긋난다
   it('칸 자체는 버튼이 아니다 — 네 칸 모두 같은 요소다', () => {
-    const { container } = render(
-      <LotHeroSection lot={makeLot()} realReviewCount={0} webCount={0} />,
-    )
+    const { container } = render(<LotHeroSection lot={makeLot()} realReviewCount={0} />)
     const cells = [...(container.querySelector('[data-testid="kpi-grid"] > div')?.children ?? [])]
     expect(cells.every((c) => c.tagName === 'DIV')).toBe(true)
   })
@@ -342,7 +288,6 @@ describe('LotHeroSection KPI', () => {
       <LotHeroSection
         lot={makeLot()}
         realReviewCount={0}
-        webCount={0}
         fieldSources={{ fee: 'user', hours: 'official', spaces: 'verified' }}
       />,
     )
@@ -356,13 +301,13 @@ describe('LotHeroSection KPI', () => {
   // 크롤러가 써 넣은 문자열 'null' 이 681곳에 있다. 그대로 두면 「혜택 null」 이 나온다
   it('혜택이 문자열 null 이면 그 줄을 그리지 않는다', () => {
     const { container } = render(
-      <LotHeroSection lot={makeLot({ notes: 'null' })} realReviewCount={0} webCount={0} />,
+      <LotHeroSection lot={makeLot({ notes: 'null' })} realReviewCount={0} />,
     )
     expect(container.textContent).not.toContain('혜택')
   })
 
   it('주소와 이름은 항상 나온다', () => {
-    render(<LotHeroSection lot={makeLot()} realReviewCount={0} webCount={0} />)
+    render(<LotHeroSection lot={makeLot()} realReviewCount={0} />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('테스트 주차장')
     expect(screen.getByText('서울시 어딘가')).toBeTruthy()
   })
@@ -376,7 +321,7 @@ describe('검증된 안내와 기존 DB가 충돌하는 경우', () => {
       aiTipPricing: '모든 방문객 무료',
       pricing: { isFree: true, baseTime: 0, baseFee: 0, extraTime: 0, extraFee: 0 },
     })
-    render(<LotHeroSection lot={lot} realReviewCount={0} webCount={0} />)
+    render(<LotHeroSection lot={lot} realReviewCount={0} />)
     expect(kpiTexts()[0]).toContain('6,000')
     expect(screen.queryByText('무료')).toBeNull()
     expect(screen.queryByText('종일 무료')).toBeNull()

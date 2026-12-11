@@ -23,7 +23,6 @@ import { Route as WikiAllRouteImport } from './routes/wiki/all'
 import { Route as WikiSlugRouteImport } from './routes/wiki/$slug'
 import { Route as NearSlugRouteImport } from './routes/near/$slug'
 import { Route as ApiPointsRouteImport } from './routes/api/points'
-import { Route as AdminWebSourcesRouteImport } from './routes/admin/web-sources'
 import { Route as AdminToolsRouteImport } from './routes/admin/tools'
 import { Route as AdminReviewsRouteImport } from './routes/admin/reviews'
 import { Route as AdminReportsRouteImport } from './routes/admin/reports'
@@ -107,11 +106,6 @@ const ApiPointsRoute = ApiPointsRouteImport.update({
   path: '/api/points',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminWebSourcesRoute = AdminWebSourcesRouteImport.update({
-  id: '/web-sources',
-  path: '/web-sources',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminToolsRoute = AdminToolsRouteImport.update({
   id: '/tools',
   path: '/tools',
@@ -187,7 +181,6 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/tools': typeof AdminToolsRoute
-  '/admin/web-sources': typeof AdminWebSourcesRoute
   '/api/points': typeof ApiPointsRoute
   '/near/$slug': typeof NearSlugRoute
   '/wiki/$slug': typeof WikiSlugRouteWithChildren
@@ -215,7 +208,6 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/tools': typeof AdminToolsRoute
-  '/admin/web-sources': typeof AdminWebSourcesRoute
   '/api/points': typeof ApiPointsRoute
   '/near/$slug': typeof NearSlugRoute
   '/wiki/all': typeof WikiAllRoute
@@ -244,7 +236,6 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/tools': typeof AdminToolsRoute
-  '/admin/web-sources': typeof AdminWebSourcesRoute
   '/api/points': typeof ApiPointsRoute
   '/near/$slug': typeof NearSlugRoute
   '/wiki/$slug': typeof WikiSlugRouteWithChildren
@@ -275,7 +266,6 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/reviews'
     | '/admin/tools'
-    | '/admin/web-sources'
     | '/api/points'
     | '/near/$slug'
     | '/wiki/$slug'
@@ -303,7 +293,6 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/reviews'
     | '/admin/tools'
-    | '/admin/web-sources'
     | '/api/points'
     | '/near/$slug'
     | '/wiki/all'
@@ -331,7 +320,6 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/reviews'
     | '/admin/tools'
-    | '/admin/web-sources'
     | '/api/points'
     | '/near/$slug'
     | '/wiki/$slug'
@@ -469,13 +457,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPointsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/web-sources': {
-      id: '/admin/web-sources'
-      path: '/web-sources'
-      fullPath: '/admin/web-sources'
-      preLoaderRoute: typeof AdminWebSourcesRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/tools': {
       id: '/admin/tools'
       path: '/tools'
@@ -568,7 +549,6 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminReviewsRoute: typeof AdminReviewsRoute
   AdminToolsRoute: typeof AdminToolsRoute
-  AdminWebSourcesRoute: typeof AdminWebSourcesRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
@@ -577,7 +557,6 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminReviewsRoute: AdminReviewsRoute,
   AdminToolsRoute: AdminToolsRoute,
-  AdminWebSourcesRoute: AdminWebSourcesRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 

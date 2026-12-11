@@ -106,7 +106,7 @@ function hoursKpi(hours: ParkingLot['operatingHours']): Kpi {
  * `base_fee × 60 / base_time` 같은 근사값을 채워 넣던 것이 유료 주차장의 33% 에서
  * 틀린 금액을 보여주고 있었다 (`parking-fee.ts` 참조).
  */
-function buildKpis(lot: ParkingLot, realReviewCount: number, webCount: number): Kpi[] {
+function buildKpis(lot: ParkingLot, realReviewCount: number): Kpi[] {
   const kpis: Kpi[] = []
 
   // 네 칸은 **항상** 그린다.
@@ -196,7 +196,6 @@ function buildKpis(lot: ParkingLot, realReviewCount: number, webCount: number): 
   if (hasSignal) {
     const basis = [
       realReviewCount > 0 ? `이용자 ${realReviewCount.toLocaleString()}명` : null,
-      webCount > 0 ? `참고한 글 ${webCount.toLocaleString()}건` : null,
     ].filter((s): s is string => s !== null)
     kpis.push({
       key: 'score',
@@ -220,7 +219,6 @@ function buildKpis(lot: ParkingLot, realReviewCount: number, webCount: number): 
 export function LotHeroSection({
   lot,
   realReviewCount,
-  webCount,
   fieldSources = DEFAULT_FIELD_SOURCES,
   onEdited,
 }: {
@@ -231,15 +229,8 @@ export function LotHeroSection({
   onEdited?: () => void
   /** 실사용자(is_seed=0) 후기 수 — 캡션용. `difficulty.reviewCount` 는 시드를 포함해 쓰지 않는다 */
   realReviewCount: number
-  /**
-   * 참고한 웹 글 수 — `tabCounts.blog`(relevance≥40 · 애그리게이터 제외, LIMIT 없음).
-   * 「후기 종합」의 "N건 정리" 와 같은 값을 넘긴다. 목록(`webSources.sources`)은 30건에서
-   * 잘리므로 그 길이를 쓰면 글이 많은 lot 일수록 적게 보인다.
-   * 점수 입력(`web_count`, relevance>30 · filter_v2)과는 기준이 달라 「참고한 글」로 부른다.
-   */
-  webCount: number
 }) {
-  const kpis = buildKpis(lot, realReviewCount, webCount)
+  const kpis = buildKpis(lot, realReviewCount)
   const guide = getVerifiedParkingGuide(lot.id)
   if (guide) {
     kpis[0] = {

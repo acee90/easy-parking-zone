@@ -10,43 +10,28 @@ import {
   normalizeSearchQuery,
   parseKakaoPlaces,
 } from '@/lib/search-query'
-import { extractHost, nonAggregatorSql } from '@/server/crawlers/lib/aggregator-domains'
-import {
-  normalizeDifficultyKeywords,
-  parseKeywordJson,
-} from '@/server/crawlers/lib/difficulty-tags'
 import { mergeFieldEdits } from '@/server/field-edits-merge'
 import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
 import { checkRateLimit } from '@/server/rate-limit'
-import type { BlogPost, MapBounds, NearbyPlaceInfo, ParkingFilters, Place } from '@/types/parking'
-import {
-  type BlogPostRow,
-  buildFilterClauses,
-  type MediaRow,
-  type ParkingLotRow,
-  rowToBlogPost,
-  rowToMedia,
-  rowToParkingLot,
-} from './transforms'
+import type { MapBounds, NearbyPlaceInfo, ParkingFilters, Place } from '@/types/parking'
+import { buildFilterClauses, type ParkingLotRow, rowToParkingLot } from './transforms'
 
 /** 사이트 전체 통계 (1시간 Cache API 캐싱) */
 export const fetchSiteStats = createServerFn({ method: 'GET' }).handler(
   async (): Promise<{
     parkingLots: number
     reviews: number
-    mediaPosts: number
   }> => {
-    const CACHE_KEY = 'https://easy-parking.xyz/__internal/site-stats'
+    const CACHE_KEY = 'https://easy-parking.xyz/__internal/site-stats-v2'
     const CACHE_TTL = 60 * 60 // 1시간
 
-    const cache = typeof caches !== 'undefined' ? await caches.open('site-stats') : null
+    const cache = typeof caches !== 'undefined' ? await caches.open('site-stats-v2') : null
     if (cache) {
       const cached = await cache.match(CACHE_KEY)
       if (cached)
         return cached.json() as Promise<{
           parkingLots: number
           reviews: number
-          mediaPosts: number
         }>
     }
 
@@ -54,14 +39,12 @@ export const fetchSiteStats = createServerFn({ method: 'GET' }).handler(
     const statsRow = (await db.get(
       sql.raw(`SELECT
       (SELECT COUNT(*) FROM parking_lots) as parking_lots,
-      (SELECT COUNT(*) FROM user_reviews WHERE is_seed = 0) as reviews,
-      (SELECT COUNT(*) FROM parking_media) + (SELECT COUNT(*) FROM web_sources) as media_posts`),
-    )) as { parking_lots: number; reviews: number; media_posts: number } | null
+      (SELECT COUNT(*) FROM user_reviews WHERE is_seed = 0) as reviews`),
+    )) as { parking_lots: number; reviews: number } | null
 
     const stats = {
       parkingLots: statsRow?.parking_lots ?? 0,
       reviews: statsRow?.reviews ?? 0,
-      mediaPosts: statsRow?.media_posts ?? 0,
     }
 
     if (cache) {
@@ -328,29 +311,17 @@ export const fetchRelatedParkingLots = createServerFn({ method: 'GET' })
     const west = data.lng - delta
     const east = data.lng + delta
     const rows = await db.all(
-      sql`WITH source_counts AS (
-          SELECT
-            parking_lot_id,
-            COUNT(*) AS web_count,
-            SUM(CASE WHEN relevance_score >= 70 THEN 1 ELSE 0 END) AS high_source_count
-          FROM web_sources
-          GROUP BY parking_lot_id
-        )
-        SELECT p.*,
+      sql`SELECT p.*,
           s.final_score as avg_score,
           COALESCE(s.review_count, 0) as review_count,
-          s.reliability,
-          COALESCE(sc.web_count, 0) as web_count,
-          COALESCE(sc.high_source_count, 0) as high_source_count
+          s.reliability
         FROM parking_lots p
         LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-        LEFT JOIN source_counts sc ON sc.parking_lot_id = p.id
         WHERE p.id != ${data.excludeId}
           AND p.lat BETWEEN ${south} AND ${north}
           AND p.lng BETWEEN ${west} AND ${east}
         ORDER BY
           ((p.lat - ${data.lat}) * (p.lat - ${data.lat}) + (p.lng - ${data.lng}) * (p.lng - ${data.lng})) ASC,
-          COALESCE(sc.web_count, 0) DESC,
           COALESCE(s.review_count, 0) DESC
         LIMIT ${lim}`,
     )
@@ -358,380 +329,31 @@ export const fetchRelatedParkingLots = createServerFn({ method: 'GET' })
     return (rows as unknown as ParkingLotRow[]).map(rowToParkingLot)
   })
 
-/** 주차장 탭 카운트 (리뷰/블로그/영상) 한번에 조회 */
-/**
- * 정보 모음 사이트(경쟁 애그리게이터) 제외 조건.
- *
- * 소급 마킹(filter_passed_v2 = 0)이 끝나기 전에도 즉시 걸리도록 URL 패턴으로도 함께 배제한다.
- * 목록·근거: docs/references/competitors.md
- */
-function notAggregator() {
-  return sql.raw(nonAggregatorSql('web_sources'))
-}
-
 export const fetchTabCounts = createServerFn({ method: 'GET' })
-  .inputValidator((input: { parkingLotId: string }): { parkingLotId: string } => input)
-  .handler(
-    async ({
-      data,
-    }): Promise<{
-      reviews: number
-      blog: number
-      media: number
-      realReviews: number
-      realReviewScore: number | null
-    }> => {
-      const db = getDb()
-      const [realReviews, blog, media] = await Promise.all([
-        // 시드 리뷰(is_seed=1, 전체 234건 중 143건)를 뺀 실사용자 리뷰 수.
-        // 별점 구조화 데이터는 이 값이 0보다 클 때만 내보낸다.
-        db
-          .select({
-            cnt: count(),
-            avg: sql<number | null>`avg(${schema.userReviews.overallScore})`,
-          })
-          .from(schema.userReviews)
-          .where(
-            and(
-              eq(schema.userReviews.parkingLotId, data.parkingLotId),
-              eq(schema.userReviews.isSeed, false),
-            ),
-          )
-          .get(),
-        db
-          .select({ cnt: count() })
-          .from(schema.webSources)
-          .where(
-            and(
-              eq(schema.webSources.parkingLotId, data.parkingLotId),
-              sql`${schema.webSources.relevanceScore} >= 40`,
-              // 목록(fetchBlogPosts)과 조건이 같아야 한다. 빠지면 배지에 21이라 써놓고
-              // 열면 7건만 나오는 식으로 어긋난다.
-              notAggregator(),
-            ),
-          )
-          .get(),
-        db
-          .select({ cnt: count() })
-          .from(schema.parkingMedia)
-          .where(eq(schema.parkingMedia.parkingLotId, data.parkingLotId))
-          .get(),
-      ])
-      return {
-        reviews: realReviews?.cnt ?? 0,
-        realReviews: realReviews?.cnt ?? 0,
-        // 시드를 뺀 실사용자 리뷰만의 평균.
-        // `lot.difficulty.score` 는 구조적 추정치라 리뷰가 0건이어도 값이 있다(31,939행, 99.8%).
-        // 그것을 '이용자 별점'으로 보여주면 AggregateRating 에서 고쳤던 왜곡을 화면에서 되풀이한다.
-        realReviewScore:
-          realReviews?.cnt && realReviews.avg != null
-            ? Math.round(Number(realReviews.avg) * 10) / 10
-            : null,
-        blog: blog?.cnt ?? 0,
-        media: media?.cnt ?? 0,
-      }
-    },
-  )
-
-/**
- * 웹 후기 분위기 + 자주 나온 말 (2-1 / 2-2)
- *
- * `sentiment_score` 는 이미 1~5 스케일로 저장돼 있다. 새로 만들 필요가 없다.
- * 다만 **이용자가 매긴 별점이 아니라 AI 추정값**이므로 화면에서도 별점처럼 보이면 안 되고
- * schema.org AggregateRating 으로도 내보내지 않는다.
- *
- * 정보 모음 사이트(경쟁 애그리게이터)는 집계에서 뺀다 — 안 그러면 경쟁사 페이지 점수가 평균에 섞인다.
- */
-export const fetchWebSentiment = createServerFn({ method: 'GET' })
-  .inputValidator((input: { parkingLotId: string }): { parkingLotId: string } => input)
-  .handler(
-    async ({
-      data,
-    }): Promise<{
-      average: number
-      count: number
-      buckets: { good: number; neutral: number; bad: number }
-      tags: Array<{
-        key: string
-        label: string
-        polarity: 'good' | 'bad' | 'neutral'
-        count: number
-      }>
-    } | null> => {
-      const db = getDb()
-      const rows = await db
-        .select({
-          sentiment: schema.webSources.sentimentScore,
-          keywords: schema.webSources.aiDifficultyKeywords,
-        })
-        .from(schema.webSources)
-        .where(
-          and(
-            eq(schema.webSources.parkingLotId, data.parkingLotId),
-            sql`${schema.webSources.relevanceScore} >= 40`,
-            notAggregator(),
-          ),
-        )
-
-      const scores = rows
-        .map((r) => r.sentiment)
-        .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
-
-      const tags = normalizeDifficultyKeywords(rows.map((r) => parseKeywordJson(r.keywords)))
-
-      if (scores.length === 0 && tags.length === 0) return null
-
-      const count = scores.length
-      const average = count > 0 ? scores.reduce((a, b) => a + b, 0) / count : 0
-      return {
-        average: Math.round(average * 10) / 10,
-        count,
-        buckets: {
-          good: scores.filter((v) => v >= 4).length,
-          neutral: scores.filter((v) => v >= 3 && v < 4).length,
-          bad: scores.filter((v) => v < 3).length,
-        },
-        tags: tags.map((t) => ({
-          key: t.key,
-          label: t.label,
-          polarity: t.polarity,
-          count: t.count,
-        })),
-      }
-    },
-  )
-
-/**
- * 참고한 웹 글 목록 (2-4)
- *
- * 제목·도메인·날짜·링크만 돌려준다. **본문·요약은 담지 않는다** — 화면에 원문을 한 조각도
- * 그리지 않기로 했기 때문이다(저작권 + 긁어온 글 재게시 회피).
- */
-export const fetchWebSourceRefs = createServerFn({ method: 'GET' })
-  .inputValidator((input: { parkingLotId: string }): { parkingLotId: string } => input)
-  .handler(
-    async ({
-      data,
-    }): Promise<{
-      sources: Array<{
-        id: number
-        title: string
-        sourceUrl: string
-        host: string
-        publishedAt?: string
-        author?: string
-      }>
-      excludedCount: number
-    }> => {
-      const db = getDb()
-      const [kept, excluded] = await Promise.all([
-        db
-          .select({
-            id: schema.webSources.id,
-            title: schema.webSources.title,
-            sourceUrl: schema.webSources.sourceUrl,
-            author: schema.webSources.author,
-            publishedAt: schema.webSources.publishedAt,
-            sentiment: schema.webSources.sentimentScore,
-          })
-          .from(schema.webSources)
-          .where(
-            and(
-              eq(schema.webSources.parkingLotId, data.parkingLotId),
-              sql`${schema.webSources.relevanceScore} >= 40`,
-              notAggregator(),
-            ),
-          )
-          .orderBy(desc(schema.webSources.sentimentScore))
-          // lot 당 최대 120행까지 있다(평균 2.1행). 목록은 접혀 있고 읽을거리도 아니라
-          // 전부 실어 보낼 이유가 없다. loader 페이로드가 그만큼 커진다.
-          .limit(30),
-        db
-          .select({ cnt: count() })
-          .from(schema.webSources)
-          .where(
-            and(
-              eq(schema.webSources.parkingLotId, data.parkingLotId),
-              // 노출 대상이었을 행만 센다. 이 조건이 없으면 애초에 화면에 안 나왔을 행까지 세어
-              // "N건은 뺐습니다" 의 N 이 실제로 뺀 수보다 커진다.
-              sql`${schema.webSources.relevanceScore} >= 40`,
-              sql`${schema.webSources.filterV2Reason} = 'aggregator_site'`,
-            ),
-          )
-          .get(),
-      ])
-
-      return {
-        sources: kept.map((r) => ({
-          id: r.id,
-          title: r.title,
-          sourceUrl: r.sourceUrl,
-          host: extractHost(r.sourceUrl) ?? '',
-          publishedAt: r.publishedAt ?? undefined,
-          author: r.author ?? undefined,
-        })),
-        excludedCount: excluded?.cnt ?? 0,
-      }
-    },
-  )
-
-/**
- * 후기에서 함께 언급된 주차장 (3-1)
- *
- * `lot_alternatives` 는 배치(scripts/extract-alternative-lots.ts)가 채운다.
- * 저장 단계에서 이미 (a) 우리 DB 와 이름이 정확히 매칭됐고 (b) 3km 이내인 것만 남겼다 —
- * 이름만 같은 전국의 동명 주차장으로 사람을 보내지 않으려는 것이다.
- */
-export const fetchAlternativeLots = createServerFn({ method: 'GET' })
-  .inputValidator((input: { parkingLotId: string }): { parkingLotId: string } => input)
-  .handler(
-    async ({
-      data,
-    }): Promise<
-      Array<{
-        name: string
-        mentionCount: number
-        matchedLotId: string | null
-        matchedLotName: string | null
-        isFree: boolean | null
-        reason: string
-      }>
-    > => {
-      const db = getDb()
-      const rows = await db.all(
-        sql`SELECT a.display_name, a.mention_count, a.matched_lot_id,
-                   p.name AS matched_name, ${sql.raw(ALL_DAY_FREE_SQL)} AS is_free
-              FROM lot_alternatives a
-              JOIN parking_lots p ON p.id = a.matched_lot_id
-             WHERE a.parking_lot_id = ${data.parkingLotId}
-             ORDER BY a.mention_count DESC
-             LIMIT 5`,
-      )
-
-      return (rows as unknown as Array<Record<string, unknown>>).map((r) => {
-        const count = Number(r.mention_count ?? 0)
-        return {
-          name: String(r.matched_name ?? r.display_name ?? ''),
-          mentionCount: count,
-          matchedLotId: String(r.matched_lot_id ?? ''),
-          matchedLotName: String(r.matched_name ?? ''),
-          // 무료 여부는 매칭된 주차장의 실제 값을 쓴다.
-          // 추출 단계의 '주변에 무료 언급' 힌트는 근거가 못 된다 —
-          // "여기는 무료인데 저기는 유료다" 같은 문장에서 반대로 붙는다.
-          isFree: r.is_free === 1 || r.is_free === true,
-          reason: `후기 ${count}건에서 함께 언급`,
-        }
-      })
-    },
-  )
-
-export const fetchBlogPosts = createServerFn({ method: 'GET' })
-  .inputValidator(
-    (input: {
-      parkingLotId: string
-      offset?: number
-      limit?: number
-    }): { parkingLotId: string; offset?: number; limit?: number } => input,
-  )
-  .handler(async ({ data }): Promise<BlogPost[]> => {
-    const db = getDb()
-    const limit = data.limit ?? 10
-    const offset = data.offset ?? 0
-
-    const rows = await db
+  .inputValidator((input: { parkingLotId: string }) => input)
+  .handler(async ({ data }) => {
+    const reviews = await getDb()
       .select({
-        id: schema.webSources.id,
-        title: schema.webSources.title,
-        content: schema.webSources.content,
-        // 레거시 summary(거의 비어있음) 대신 원본 AI 합성 요약을 노출.
-        // BlogPostCard가 summary ?? snippet 순으로 렌더 → raw 스크랩 대신 ai_summary 표시.
-        summary: schema.webSources.aiSummary,
-        source_url: schema.webSources.sourceUrl,
-        source: schema.webSources.source,
-        author: schema.webSources.author,
-        published_at: schema.webSources.publishedAt,
-        relevance_score: schema.webSources.relevanceScore,
-        // INSTR 사용: LIKE의 우변이 컬럼 참조로 동적 구성될 때 D1/SQLite가
-        // "LIKE or GLOB pattern too complex" (SQLITE_ERROR 7500)를 던지는 경우가 있어 회피.
-        boost_score: sql<number>`
-          CASE
-            WHEN INSTR(${schema.webSources.title}, ${schema.parkingLots.name}) > 0 THEN 30
-            ELSE 0
-          END`.as('boost_score'),
+        count: count(),
+        average: sql<number | null>`avg(${schema.userReviews.overallScore})`,
       })
-      .from(schema.webSources)
-      .innerJoin(schema.parkingLots, eq(schema.webSources.parkingLotId, schema.parkingLots.id))
+      .from(schema.userReviews)
       .where(
         and(
-          eq(schema.webSources.parkingLotId, data.parkingLotId),
-          sql`${schema.webSources.relevanceScore} >= 40`,
-          notAggregator(),
+          eq(schema.userReviews.parkingLotId, data.parkingLotId),
+          eq(schema.userReviews.isSeed, false),
         ),
       )
-      .orderBy(
-        desc(sql`${schema.webSources.relevanceScore} + CASE
-            WHEN INSTR(${schema.webSources.title}, ${schema.parkingLots.name}) > 0 THEN 30
-            ELSE 0
-          END`),
-        desc(schema.webSources.publishedAt),
-      )
-      .limit(limit)
-      .offset(offset)
+      .get()
 
-    return rows.map((row) => rowToBlogPost(row as BlogPostRow))
+    return {
+      reviews: reviews?.count ?? 0,
+      realReviews: reviews?.count ?? 0,
+      realReviewScore:
+        reviews?.average != null ? Math.round(Number(reviews.average) * 10) / 10 : null,
+    }
   })
 
-/** 주차장 미디어 (YouTube 등) */
-export const fetchParkingMedia = createServerFn({ method: 'GET' })
-  .inputValidator(
-    (input: { parkingLotId: string; limit?: number }): { parkingLotId: string; limit?: number } =>
-      input,
-  )
-  .handler(async ({ data }) => {
-    const db = getDb()
-    const limit = data.limit ?? 20
-
-    const rows = await db
-      .select({
-        id: schema.parkingMedia.id,
-        media_type: schema.parkingMedia.mediaType,
-        url: schema.parkingMedia.url,
-        title: schema.parkingMedia.title,
-        thumbnail_url: schema.parkingMedia.thumbnailUrl,
-        description: schema.parkingMedia.description,
-      })
-      .from(schema.parkingMedia)
-      .where(eq(schema.parkingMedia.parkingLotId, data.parkingLotId))
-      .orderBy(desc(schema.parkingMedia.createdAt))
-      .limit(limit)
-
-    return rows.map((row) => rowToMedia(row as MediaRow))
-  })
-
-/** 리뷰 요약 오류 신고 */
-export const reportReview = createServerFn({ method: 'POST' })
-  .inputValidator(
-    (input: {
-      sourceUrl: string
-      parkingLotId: string
-      reason: string
-    }): {
-      sourceUrl: string
-      parkingLotId: string
-      reason: string
-    } => input,
-  )
-  .handler(async ({ data }) => {
-    const db = getDb()
-    await db.insert(schema.reviewReports).values({
-      sourceUrl: data.sourceUrl,
-      parkingLotId: data.parkingLotId,
-      reason: data.reason,
-    })
-    return { ok: true }
-  })
-
-/** 주차장 주변 장소 (AI 추출) */
 export const fetchNearbyPlaces = createServerFn({ method: 'GET' })
   .inputValidator((input: { parkingLotId: string }): { parkingLotId: string } => input)
   .handler(async ({ data }): Promise<NearbyPlaceInfo[]> => {

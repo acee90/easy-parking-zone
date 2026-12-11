@@ -184,68 +184,6 @@ export const userReviews = sqliteTable(
 // 웹 소스 (블로그/카페/POI 크롤링)
 // ============================================================
 
-export const webSources = sqliteTable('web_sources', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  parkingLotId: text('parking_lot_id')
-    .notNull()
-    .references(() => parkingLots.id),
-  source: text('source').notNull(), // naver_blog, naver_cafe, poi, youtube_comment, naver_place, brave_search, ddg_search, tistory_blog
-  sourceId: text('source_id').notNull(),
-  title: text('title').notNull(),
-  content: text('content').notNull(),
-  sourceUrl: text('source_url').notNull(),
-  author: text('author'),
-  publishedAt: text('published_at'),
-  relevanceScore: integer('relevance_score').notNull().default(0),
-  summary: text('summary'),
-  // 원본 AI 합성 요약 (D1 web_sources.ai_summary). fetchBlogPosts가 노출.
-  aiSummary: text('ai_summary'),
-  aiSummaryUpdatedAt: text('ai_summary_updated_at'),
-  isPositive: integer('is_positive'),
-  sentimentScore: real('sentiment_score'),
-  // AI 가 뽑은 난이도 키워드 JSON 배열 (예: `["\uc881","\ud63c\uc7a1"]`).
-  // D1 에는 있었는데 이 스키마에만 빠져 있어 select 시 undefined 로 조용히 흘렀다.
-  aiDifficultyKeywords: text('ai_difficulty_keywords'),
-  aiFilteredAt: text('ai_filtered_at'),
-  rawSourceId: integer('raw_source_id'),
-  matchedAt: text('matched_at'),
-  missedLotName: text('missed_lot_name'),
-
-  // v2 filter + relevance (migration 0038, #148).
-  // Re-evaluation of raw-stage filter/relevance using the full_text body.
-  relevanceScoreV2: integer('relevance_score_v2'),
-  filterPassedV2: integer('filter_passed_v2'),
-  filterV2Reason: text('filter_v2_reason'),
-  filterV2EvaluatedAt: text('filter_v2_evaluated_at'),
-
-  crawledAt: text('crawled_at').notNull().default(now),
-})
-
-// ============================================================
-// 미디어 (YouTube 등)
-// ============================================================
-
-export const parkingMedia = sqliteTable(
-  'parking_media',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    parkingLotId: text('parking_lot_id')
-      .notNull()
-      .references(() => parkingLots.id),
-    mediaType: text('media_type').notNull(),
-    url: text('url').notNull(),
-    title: text('title'),
-    thumbnailUrl: text('thumbnail_url'),
-    description: text('description'),
-    createdAt: text('created_at').notNull().default(now),
-  },
-  (t) => [uniqueIndex('uq_parking_media_lot_url').on(t.parkingLotId, t.url)],
-)
-
-// ============================================================
-// 투표 / 북마크
-// ============================================================
-
 export const parkingVotes = sqliteTable(
   'parking_votes',
   {
@@ -289,7 +227,7 @@ export const contentReports = sqliteTable(
   'content_reports',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    targetType: text('target_type').notNull(), // web_source | media | review
+    targetType: text('target_type').notNull(), // review
     targetId: integer('target_id').notNull(),
     parkingLotId: text('parking_lot_id').notNull(),
     reason: text('reason').notNull(),
@@ -354,94 +292,6 @@ export const lotFieldEdits = sqliteTable(
 
 // ============================================================
 // 카페 시그널 (크롤링 검수)
-// ============================================================
-
-export const cafeSignals = sqliteTable('cafe_signals', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  title: text('title').notNull().unique(),
-  url: text('url').notNull(),
-  snippet: text('snippet').notNull().default(''),
-  aiSentiment: text('ai_sentiment').notNull().default('neutral'),
-  humanScore: integer('human_score'),
-  createdAt: text('created_at').notNull().default(now),
-  updatedAt: text('updated_at').notNull().default(now),
-})
-
-export const cafeSignalLots = sqliteTable(
-  'cafe_signal_lots',
-  {
-    signalId: integer('signal_id')
-      .notNull()
-      .references(() => cafeSignals.id, { onDelete: 'cascade' }),
-    parkingLotId: text('parking_lot_id').notNull(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.signalId, table.parkingLotId] }),
-    index('idx_cafe_signal_lots_parking').on(table.parkingLotId),
-  ],
-)
-
-// ============================================================
-// 크롤링 진행상황
-// ============================================================
-
-export const crawlProgress = sqliteTable('crawl_progress', {
-  crawlerId: text('crawler_id').primaryKey(),
-  lastParkingLotId: text('last_parking_lot_id'),
-  completedCount: integer('completed_count').default(0),
-  totalTarget: integer('total_target').default(0),
-  lastRunAt: text('last_run_at'),
-  metadata: text('metadata'), // JSON
-})
-
-// ============================================================
-// 큐레이션 후보
-// ============================================================
-
-export const curationCandidates = sqliteTable(
-  'curation_candidates',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    parkingLotId: text('parking_lot_id').notNull(),
-    source: text('source').notNull(),
-    mentions: integer('mentions').notNull().default(0),
-    positive: integer('positive').notNull().default(0),
-    negative: integer('negative').notNull().default(0),
-    neutral: integer('neutral').notNull().default(0),
-    sampleTitles: text('sample_titles'),
-    status: text('status').notNull().default('pending'),
-    createdAt: text('created_at').notNull().default(now),
-    updatedAt: text('updated_at').notNull().default(now),
-  },
-  (table) => [uniqueIndex('idx_curation_candidates_unique').on(table.parkingLotId, table.source)],
-)
-
-// ============================================================
-// POI 매칭 실패
-// ============================================================
-
-export const poiUnmatched = sqliteTable(
-  'poi_unmatched',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    poiName: text('poi_name').notNull(),
-    lotName: text('lot_name').notNull(),
-    poiLat: real('poi_lat').notNull(),
-    poiLng: real('poi_lng').notNull(),
-    category: text('category'),
-    status: text('status').notNull().default('pending'), // pending | resolved | ignored
-    resolvedLotId: text('resolved_lot_id'),
-    createdAt: text('created_at').notNull().default(now),
-    updatedAt: text('updated_at').notNull().default(now),
-  },
-  (table) => [
-    index('idx_poi_unmatched_status').on(table.status),
-    uniqueIndex('idx_poi_unmatched_unique').on(table.poiName, table.lotName),
-  ],
-)
-
-// ============================================================
-// 주변 장소 (AI 추출)
 // ============================================================
 
 export const nearbyPlaces = sqliteTable(
