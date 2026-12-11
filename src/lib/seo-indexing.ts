@@ -6,8 +6,6 @@ export const MIN_DETAIL_SIGNALS = 3
 
 export interface ParkingTabCounts {
   reviews: number
-  blog: number
-  media: number
 }
 
 function hasText(value: string | undefined | null) {
@@ -84,9 +82,9 @@ export function hasParkingDetailEditorialContent(lot: ParkingLot) {
 }
 
 export function shouldIndexParkingDetail(lot: ParkingLot, tabCounts: ParkingTabCounts | undefined) {
-  const externalContentCount = tabCounts ? tabCounts.blog + tabCounts.reviews + tabCounts.media : 0
+  const reviewCount = tabCounts?.reviews ?? 0
 
-  if (externalContentCount > 0) return true
+  if (reviewCount > 0) return true
   if (getVerifiedParkingGuide(lot.id) || hasParkingDetailEditorialContent(lot)) return true
 
   return getParkingDetailSeoSignalCount(lot) >= MIN_DETAIL_SIGNALS

@@ -5,7 +5,7 @@
  * sitemap-parking.xml : GSC 재등록용 단순 urlset
  * sitemap-priority.xml: 우선 색인 대상 단순 urlset
  * sitemap-index.xml   : sitemap index 구조
- * sitemap-N.xml       : web_sources 있는 주차장
+ * sitemap-N.xml       : 색인 가능한 주차장
  *
  * lastmod 정책:
  *   - 각 lot 페이지: 데이터 변경일과 검증 가이드 콘텐츠 수정일의 MAX.
@@ -53,7 +53,7 @@ function destinationLastmod(updatedAt: string | null | undefined): string {
 
 /**
  * 사이트맵 인덱스용 메타데이터.
- * web_sources 있는 lot 전체에서 MAX(updated_at)과 개수를 한 번에 계산.
+ * 색인 가능한 lot 전체에서 MAX(updated_at)과 개수를 한 번에 계산.
  * sub-sitemap 단위 lastmod은 batch crawl 특성상 거의 동일하므로 동일 값 사용.
  * D1에서 윈도우 함수 + GROUP BY 조합은 불안정 — 단순 집계로 처리.
  */
@@ -266,12 +266,7 @@ async function getPriorityParkingRows(db: D1Database, limit: number): Promise<Lo
           OR s.ai_tip_pricing IS NOT NULL
           OR s.ai_tip_visit IS NOT NULL
           OR s.ai_tip_alternative IS NOT NULL
-          OR COALESCE(s.review_count, 0) > 0
-          OR EXISTS (
-            SELECT 1 FROM web_sources ws
-            WHERE ws.parking_lot_id = p.id AND ws.relevance_score >= 40
-              AND ws.filter_passed_v2 IS NOT 0
-          ))
+          OR COALESCE(s.review_count, 0) > 0)
        ORDER BY
          CASE WHEN p.curation_tag = 'easy' THEN 1 ELSE 0 END DESC,
          CASE
@@ -282,9 +277,6 @@ async function getPriorityParkingRows(db: D1Database, limit: number): Promise<Lo
            THEN 1 ELSE 0
          END DESC,
          COALESCE(s.review_count, 0) DESC,
-         (SELECT COUNT(*) FROM web_sources ws
-          WHERE ws.parking_lot_id = p.id AND ws.relevance_score >= 40
-            AND ws.filter_passed_v2 IS NOT 0) DESC,
          COALESCE(s.final_score, 0) DESC,
          p.total_spaces DESC
        LIMIT ?`,
@@ -322,7 +314,7 @@ ${staticUrlEntries()}
   return xmlResponse(xml)
 }
 
-/** 메인 사이트맵: web_sources 있는 주차장만 */
+/** 메인 사이트맵: 색인 가능한 주차장만 */
 async function sitemapPage(db: D1Database, pageId: number): Promise<Response> {
   const offset = pageId * URLS_PER_SITEMAP
   const rows = await db
@@ -395,7 +387,7 @@ export async function handleSitemap(pathname: string, db: D1Database): Promise<R
   if (pathname === '/sitemap-near.xml') return sitemapNear(db)
   if (pathname === '/sitemap-test.xml') return sitemapTest(db)
 
-  // /sitemap-0.xml, /sitemap-1.xml, ... (web_sources 있는 것)
+  // /sitemap-0.xml, /sitemap-1.xml, ... (색인 가능한 것)
   const mainMatch = pathname.match(/^\/sitemap-(\d+)\.xml$/)
   if (mainMatch) {
     const id = parseInt(mainMatch[1], 10)

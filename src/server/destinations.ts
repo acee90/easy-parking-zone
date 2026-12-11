@@ -1,8 +1,7 @@
 /**
  * 목적지 축 페이지 (#166) — /near/{목적지} 서버 함수
  *
- * 전부 읽기다. destinations 에 행을 만드는 유일한 경로는 scripts/near/evaluate-candidates.ts 이고,
- * 그 스크립트는 게이트를 통과한 목적지만 SQL 로 낸다. 여기서는 "행이 있으면 발행" 이라고 믿고 읽는다.
+ * destinations 테이블에 등록된 목적지를 읽는다.
  * db.run() 은 로컬 miniflare 에서 rows 가 비므로 db.all() 만 쓴다.
  */
 import { createServerFn } from '@tanstack/react-start'
@@ -11,7 +10,6 @@ import { getDb } from '@/db'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { coreQueryString } from '@/lib/search-query'
 import type {
-  BlogPost,
   Destination,
   DestinationLink,
   DestinationLot,
@@ -20,11 +18,9 @@ import type {
 import { cachedJson } from './cache-json'
 import { ALL_DAY_FREE_SQL } from './parking-price-sql'
 import {
-  type BlogPostRow,
   type DestinationLinkRow,
   type DestinationLotRow,
   type DestinationRow,
-  rowToBlogPost,
   rowToDestination,
   rowToDestinationLink,
   rowToDestinationLot,
@@ -76,31 +72,6 @@ export const fetchDestinationLots = createServerFn({ method: 'GET' })
           ORDER BY dl.rank ASC`,
     )
     return (rows as unknown as DestinationLotRow[]).map(rowToDestinationLot)
-  })
-
-/**
- * 실제 후기 인용. destination_lots.evidence 가 가리키는 web_source 만 —
- * 즉 이 목적지 이름을 실제로 담은 글만 — 최대 3건.
- * 경쟁사가 "제가 갔을 때는" 을 지어내는 자리에 들어가는 것이라, 조건을 느슨하게 하지 않는다.
- */
-export const fetchDestinationSnippets = createServerFn({ method: 'GET' })
-  .inputValidator(validateDestinationId)
-  .handler(async ({ data }): Promise<BlogPost[]> => {
-    const db = getDb()
-    const rows = await db.all(
-      sql`SELECT w.id, w.title, w.content, w.ai_summary AS summary, w.source_url, w.source,
-            w.author, w.published_at, w.relevance_score
-          FROM destination_lots dl
-          JOIN web_sources w
-            ON w.id = CAST(substr(dl.evidence, length('web_source:') + 1) AS INTEGER)
-          WHERE dl.destination_id = ${data.destinationId}
-            AND dl.evidence LIKE 'web_source:%'
-            AND w.relevance_score >= 40
-            AND w.filter_passed_v2 = 1
-          ORDER BY w.relevance_score DESC, dl.rank ASC
-          LIMIT 3`,
-    )
-    return (rows as unknown as BlogPostRow[]).map(rowToBlogPost)
   })
 
 /** 주차장 상세페이지의 "이 주차장으로 갈 수 있는 곳". idx_destination_lots_lot 을 탄다 */

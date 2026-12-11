@@ -8,15 +8,12 @@ declare namespace Cloudflare {
 	interface Env {
 		DB: D1Database;
 		SCORE_RECOMPUTE_QUEUE: Queue;
-		SOURCE_FILTER_QUEUE: Queue;
 		RATE_LIMITER_POINTS: RateLimit;
 		RATE_LIMITER_DETAIL: RateLimit;
 		RATE_LIMITER_EDIT: RateLimit;
 		VITE_NAVER_MAP_CLIENT_ID: "uw8likbp4e";
 		BETTER_AUTH_URL: "https://easy-parking.xyz";
 		D1_PROXY_TOKEN: string;
-		UNSLOTH_API_KEY: string;
-		CRON_TRIGGER_TOKEN: string;
 		DATA_GO_KR_SERVICE_KEY: string;
 		SEOUL_SERVICE_KEY: string;
 	}
@@ -26,7 +23,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "VITE_NAVER_MAP_CLIENT_ID" | "BETTER_AUTH_URL" | "D1_PROXY_TOKEN" | "UNSLOTH_API_KEY" | "CRON_TRIGGER_TOKEN" | "DATA_GO_KR_SERVICE_KEY" | "SEOUL_SERVICE_KEY">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "VITE_NAVER_MAP_CLIENT_ID" | "BETTER_AUTH_URL" | "D1_PROXY_TOKEN" | "DATA_GO_KR_SERVICE_KEY" | "SEOUL_SERVICE_KEY">> {}
 }
 
 // Begin runtime types

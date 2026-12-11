@@ -57,10 +57,8 @@ export function ParkingCard({ lot, onClose, userLat, userLng, userLocated }: Par
   const dragStartHeight = useRef(MID_HEIGHT)
   const lastDragDelta = useRef(0)
 
-  const [tabCounts, setTabCounts] = useState<{ reviews: number; blog: number; media: number }>({
+  const [tabCounts, setTabCounts] = useState<{ reviews: number }>({
     reviews: 0,
-    blog: 0,
-    media: 0,
   })
 
   const getFullHeight = useCallback(
@@ -100,14 +98,14 @@ export function ParkingCard({ lot, onClose, userLat, userLng, userLocated }: Par
     }
   }, [lot])
 
-  // 평판 카운트 fetch. 받기 전엔 리뷰·영상·글 블록을 그리지 않는다 — 빈 lot 은 받은 뒤 접힌다 (D-3)
+  // 평판 카운트 fetch. 받기 전엔 리뷰 블록을 그리지 않는다 — 빈 lot 은 받은 뒤 접힌다 (D-3)
   const [tabCountsReady, setTabCountsReady] = useState(false)
   // 개수 조회가 실패하면 접지 않는다 — 0으로 보고 접으면 글이 있는 lot 에 「없어요」가 뜬다
   const [tabCountsFailed, setTabCountsFailed] = useState(false)
   useEffect(() => {
     if (!lot) return
     let cancelled = false
-    setTabCounts({ reviews: 0, blog: 0, media: 0 })
+    setTabCounts({ reviews: 0 })
     setTabCountsReady(false)
     setTabCountsFailed(false)
     fetchTabCounts({ data: { parkingLotId: lot.id } })
@@ -297,7 +295,7 @@ export function ParkingCard({ lot, onClose, userLat, userLng, userLocated }: Par
               </div>
             </div>
 
-            {/* 점수 + 리뷰/영상/블로그 2-카드 그리드 */}
+            {/* 점수 + 리뷰 2-카드 그리드 */}
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-zinc-50 p-3">
                 <div className="flex items-center gap-1.5">
@@ -324,18 +322,6 @@ export function ParkingCard({ lot, onClose, userLat, userLng, userLocated }: Par
                     <div className="text-xs font-medium text-muted-foreground">리뷰</div>
                     <div className="mt-2 text-2xl font-black leading-none tabular-nums">
                       {tabCounts.reviews}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-muted-foreground">영상</div>
-                    <div className="mt-2 text-2xl font-black leading-none tabular-nums">
-                      {tabCounts.media}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-muted-foreground">블로그</div>
-                    <div className="mt-2 text-2xl font-black leading-none tabular-nums">
-                      {tabCounts.blog}
                     </div>
                   </div>
                 </div>
@@ -485,7 +471,7 @@ export function ParkingCard({ lot, onClose, userLat, userLng, userLocated }: Par
               </div>
             </section>
 
-            {/* 리뷰/영상/블로그 — 위키 톤 캐로셀 */}
+            {/* 리뷰 — 위키 톤 캐로셀 */}
             <section className="pt-2">
               <ParkingReputationSections
                 lotId={lot.id}

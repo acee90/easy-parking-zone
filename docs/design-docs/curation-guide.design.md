@@ -7,7 +7,7 @@
 > **Author**: junhee
 > **Date**: 2026-04-07
 > **Status**: Draft
-> **Planning Doc**: [curation-guide.plan.md](../../01-plan/features/curation-guide.plan.md)
+> **Planning Doc**: [curation-guide.plan.md](../exec-plans/curation-guide.plan.md)
 
 ---
 

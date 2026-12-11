@@ -12,32 +12,14 @@ dist-ssr
 .vinxi
 *.csv
 .tmp-*.sql
-scripts/*-progress.json
-scripts/*-progress.md
 .gemini/
 .playwright-mcp/
 
 # 유튜브 채널 수집 캐시
-scripts/1010-videos.json
-scripts/1010-parking-result.json
-scripts/1010-still-unmatched.json
-scripts/lsb9199-videos.json
-scripts/lsb9199-parking-result.json
 
 # 파이프라인 중간산출물
-scripts/poi-analysis-*.json
-scripts/poi-content-*.json
-scripts/poi-pilot-*.json
-scripts/poi-match-report-*.json
-scripts/poi-load-batch*.sql
-scripts/poi-cleanup-*.sql
-scripts/cafe-community-results.json
-scripts/cafe-signals.json
-scripts/verify-lots-removals.json
 
 # scripts 대용량 산출물
-scripts/*.sql
-scripts/parking-stats-results.json
 
 # DB 덤프 / 크롤링 원본
 cafe_signals_data.sql
@@ -46,23 +28,10 @@ clien_comments.html
 .skills/
 docs/velog-post-*.md
 docs/marketing-persona.md
-scripts/pilot-*-data.json
-scripts/pilot-*-checkpoint.json
-scripts/pilot-*-result*.json
-scripts/pilot-*-sample*.json
-scripts/ad-filter-validation.json
-scripts/parking-stats-results.json
-scripts/pilot-ai-match-result.json
-scripts/pilot-filter-result.json
-scripts/pilot-filter-v2-data.json
-scripts/pilot-filter-v2-checkpoint.json
-scripts/pilot-filter-v2-sample.json
 
 # POI pipeline local artifacts
 local-parking.db
 d1-dump.sql
-scripts/poi-local-*-checkpoint.json
-scripts/poi-run-*-checkpoint.json
 .bkit/
 
 # DB dumps (too large, regenerate from wrangler d1 export)

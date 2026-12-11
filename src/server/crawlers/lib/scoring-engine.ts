@@ -10,7 +10,6 @@ import {
   computeStructuralPrior,
   type ReviewSignal,
   type ScoringLot,
-  type WebSignal,
 } from './scoring-engine-core'
 
 interface ParkingLotRow extends ScoringLot {
@@ -43,7 +42,7 @@ export async function recomputeStats(
     .prepare(
       `SELECT parking_lot_id, overall_score, is_seed, source_type, created_at
        FROM user_reviews
-       WHERE parking_lot_id IN (${placeholders})`,
+       WHERE parking_lot_id IN (${placeholders}) AND is_seed = 0 AND source_type IS NULL`,
     )
     .bind(...lotIds)
     .all<ReviewSignal & { parking_lot_id: string }>()
@@ -54,50 +53,11 @@ export async function recomputeStats(
     reviewsByLot.get(review.parking_lot_id)?.push(review)
   }
 
-  // 스코어링 입력만 filter_passed_v2 = 1 이다 (다른 게이트는 IS NOT 0).
-  // IS NOT 0 으로 바꾸면 미판정(NULL) 3,002행·1,445곳이 점수 산정에 들어와 이용자에게
-  // 보이는 순위가 바뀐다. 재계산과 분포 비교가 선행돼야 해서 2026-09-07 Phase 3
-  // (게이트 의미 통일)에서는 의도적으로 손대지 않았다.
-  const webSignals = await db
-    .prepare(
-      `SELECT ws.parking_lot_id, ws.sentiment_score, ws.relevance_score, ws.published_at, 'direct' as match_type
-       FROM web_sources ws
-       WHERE ws.parking_lot_id IN (${placeholders})
-         AND ws.sentiment_score IS NOT NULL
-         AND ws.relevance_score >= 60
-         AND ws.filter_passed_v2 = 1
-       UNION ALL
-       SELECT am.parking_lot_id, ws.sentiment_score, ws.relevance_score, ws.published_at,
-              CASE am.confidence WHEN 'high' THEN 'ai_high' ELSE 'ai_medium' END as match_type
-       FROM web_source_ai_matches am
-       JOIN web_sources ws ON ws.id = am.web_source_id
-       WHERE am.parking_lot_id IN (${placeholders})
-         AND ws.sentiment_score IS NOT NULL
-         AND ws.relevance_score >= 60
-         AND ws.filter_passed_v2 = 1
-         AND am.confidence IN ('high', 'medium')
-         AND (ws.parking_lot_id IS NULL OR am.parking_lot_id != ws.parking_lot_id)`,
-    )
-    .bind(...lotIds, ...lotIds)
-    .all<WebSignal & { parking_lot_id: string }>()
-
-  const webSignalsByLot = new Map<string, WebSignal[]>()
-  for (const signal of webSignals.results ?? []) {
-    if (!webSignalsByLot.has(signal.parking_lot_id)) {
-      webSignalsByLot.set(signal.parking_lot_id, [])
-    }
-    webSignalsByLot.get(signal.parking_lot_id)?.push(signal)
-  }
-
   const batch: D1PreparedStatement[] = []
 
   for (const lot of lots.results) {
     const prior = computeStructuralPrior(lot)
-    const sources = computeSourceScores(
-      reviewsByLot.get(lot.id) ?? [],
-      webSignalsByLot.get(lot.id) ?? [],
-      now,
-    )
+    const sources = computeSourceScores(reviewsByLot.get(lot.id) ?? [], [], now)
     const { finalScore: rawFinalScore, reliability } = computeFinalScore(prior, sources)
     const finalScore = applyCurationCap(lot, rawFinalScore)
 

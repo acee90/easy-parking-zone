@@ -29,7 +29,7 @@ async function requireAdmin(request: Request) {
 // --- Types ---
 
 export type ReportStatus = 'pending' | 'resolved' | 'dismissed' | 'all'
-export type ReportTargetFilter = 'web_source' | 'media' | 'review' | 'all'
+export type ReportTargetFilter = 'review' | 'all'
 
 export interface AdminReportItem {
   id: number
@@ -64,7 +64,7 @@ export const fetchContentReports = createServerFn({ method: 'GET' })
     await requireAdmin(request)
 
     const ALLOWED_STATUSES = ['pending', 'resolved', 'dismissed', 'all'] as const
-    const ALLOWED_TYPES = ['web_source', 'media', 'review', 'all'] as const
+    const ALLOWED_TYPES = ['review', 'all'] as const
     const { status = 'pending', targetType = 'all', page = 1 } = data
     const limit = Math.min(data.limit ?? 30, 100)
     const offset = (page - 1) * limit
@@ -76,10 +76,9 @@ export const fetchContentReports = createServerFn({ method: 'GET' })
 
     const db = getDb()
 
-    const conditions: string[] = []
+    const conditions = ["cr.target_type = 'review'"]
     if (status !== 'all') conditions.push(`cr.status = '${status}'`)
-    if (targetType !== 'all') conditions.push(`cr.target_type = '${targetType}'`)
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+    const where = `WHERE ${conditions.join(' AND ')}`
 
     const countRows = await db.all(
       sql.raw(`SELECT COUNT(*) as total FROM content_reports cr ${where}`),
@@ -89,21 +88,9 @@ export const fetchContentReports = createServerFn({ method: 'GET' })
     const rows = await db.all(
       sql`SELECT cr.id, cr.target_type, cr.target_id, cr.parking_lot_id,
               p.name as lot_name, cr.reason, cr.detail, cr.status,
-              cr.created_at, cr.resolved_at,
-              CASE
-                WHEN cr.target_type = 'web_source' THEN ws.title
-                WHEN cr.target_type = 'media' THEN pm.title
-                WHEN cr.target_type = 'review' THEN ur.comment
-              END as target_title,
-              CASE
-                WHEN cr.target_type = 'web_source' THEN ws.source_url
-                WHEN cr.target_type = 'media' THEN pm.url
-                WHEN cr.target_type = 'review' THEN ur.source_url
-              END as target_url
+              cr.created_at, cr.resolved_at, ur.comment as target_title, ur.source_url as target_url
        FROM content_reports cr
        LEFT JOIN parking_lots p ON p.id = cr.parking_lot_id
-       LEFT JOIN web_sources ws ON cr.target_type = 'web_source' AND ws.id = cr.target_id
-       LEFT JOIN parking_media pm ON cr.target_type = 'media' AND pm.id = cr.target_id
        LEFT JOIN user_reviews ur ON cr.target_type = 'review' AND ur.id = cr.target_id
        ${sql.raw(where)}
        ORDER BY cr.created_at DESC
@@ -151,7 +138,7 @@ export const fetchReportStats = createServerFn({ method: 'GET' }).handler(async 
 
   const db = getDb()
   const stats = await db.all(
-    sql`SELECT status, COUNT(*) as cnt FROM content_reports GROUP BY status`,
+    sql`SELECT status, COUNT(*) as cnt FROM content_reports WHERE target_type = 'review' GROUP BY status`,
   )
 
   const counts: Record<string, number> = { pending: 0, resolved: 0, dismissed: 0 }
@@ -185,15 +172,8 @@ export const resolveReport = createServerFn({ method: 'POST' })
     if (!report) throw new Error('신고를 찾을 수 없습니다')
 
     // 승인 시 대상 콘텐츠 처리
-    if (data.action === 'resolve') {
-      if (report.targetType === 'web_source') {
-        // 신고 승인: web_sources에서 제거
-        await db.delete(schema.webSources).where(eq(schema.webSources.id, report.targetId))
-      } else if (report.targetType === 'media') {
-        await db.delete(schema.parkingMedia).where(eq(schema.parkingMedia.id, report.targetId))
-      } else if (report.targetType === 'review') {
-        await db.delete(schema.userReviews).where(eq(schema.userReviews.id, report.targetId))
-      }
+    if (data.action === 'resolve' && report.targetType === 'review') {
+      await db.delete(schema.userReviews).where(eq(schema.userReviews.id, report.targetId))
     }
 
     // 신고 상태 업데이트

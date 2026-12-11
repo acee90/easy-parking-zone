@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ChevronRight, ExternalLink, Info, MapPin, Navigation } from 'lucide-react'
+import spotsData from '@/data/halfprice-travel-spots-geocoded.json'
 import { getDifficultyColor, getDifficultyIcon } from '@/lib/geo-utils'
 import { findRegion } from '@/lib/regions'
 import { makeParkingSlug } from '@/lib/slug'
 import { fetchGuideDetail } from '@/server/parking'
-import spotsData from '../../../../scripts/data/halfprice-travel-spots-geocoded.json'
 
 export const Route = createFileRoute('/event/halfprice-travel/$slug')({
   loader: ({ params }) => fetchGuideDetail({ data: { slug: params.slug } }),

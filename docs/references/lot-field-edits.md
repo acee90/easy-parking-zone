@@ -5,16 +5,7 @@
 
 ## 왜 `parking_lots` 를 직접 안 고치나
 
-세 동기화 스크립트가 전부 `ON CONFLICT(id) DO UPDATE SET <모든 컬럼> = excluded.*` 다:
-
-| 스크립트 | 덮는 컬럼 |
-|---|---|
-| [`sync-public-data.ts:256`](../../scripts/sync-public-data.ts) | 요금 6개 · 면수 · 운영시간 6개 전부 |
-| [`sync-modu.ts:227`](../../scripts/sync-modu.ts) | `total_spaces` `is_free` `base_time` `base_fee` |
-| [`sync-hiparking.ts:99`](../../scripts/sync-hiparking.ts) | 위 + `phone` `payment_methods` `notes` |
-
-유저 값을 `parking_lots` 에 쓰면 다음 동기화에서 조용히 날아간다. 그래서 제보는
-별도 테이블에 살고, **읽을 때** 원본 위에 얹는다.
+`parking_lots`에는 원본 기본정보를 저장한다. 이용자 제보는 별도 테이블에 기록하고, 조회 시 원본과 병합한다.
 
 ## 상태 머신 (필드 그룹 단위)
 
@@ -28,9 +19,7 @@
 | `verified` (관리자 pick) | **승인 큐** (`pending`) | 배지 없음 |
 | 원본에 값이 있고 제보 없음 | **승인 큐** (`pending`) | 배지 없음 |
 
-**A안**을 고른 이유: 원본 값 대부분은 공공데이터·운영사에서 오고 sync 가 주기적으로
-다시 덮는다. 즉시 반영을 허용해도 다음 동기화에서 되돌아가 유저가 "고쳐도 안 바뀐다"를
-겪는다. 실제 결손은 전부 비어 있는 쪽에 있다(요금 19% · 운영시간 20% · 면수 41%).
+빈 필드는 제보로 바로 보완하고, 이미 근거가 있는 값은 관리자 검토를 거쳐 갱신한다.
 
 판정은 [`src/lib/lot-field-transitions.ts`](../../src/lib/lot-field-transitions.ts) 의
 `resolveTransition` 하나뿐이다. 순수 함수라 테스트가 상태표를 그대로 따라간다.

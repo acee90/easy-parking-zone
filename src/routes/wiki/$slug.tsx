@@ -6,13 +6,10 @@ import { makeParkingSlug, parseIdFromSlug } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import { fetchDestinationsForLot } from '@/server/destinations'
 import {
-  fetchAlternativeLots,
   fetchNearbyPlaces,
   fetchParkingDetail,
   fetchRelatedParkingLots,
   fetchTabCounts,
-  fetchWebSentiment,
-  fetchWebSourceRefs,
   resolveLotRedirect,
 } from '@/server/parking'
 import { fetchUserReviews } from '@/server/reviews'
@@ -42,20 +39,8 @@ export const Route = createFileRoute('/wiki/$slug')({
         statusCode: 301,
       })
     }
-    const [
-      nearbyPlaces,
-      reviews,
-      tabCounts,
-      relatedLots,
-      webSentiment,
-      webSources,
-      alternativeLots,
-      destinations,
-    ] = await Promise.all([
+    const [nearbyPlaces, reviews, tabCounts, relatedLots, destinations] = await Promise.all([
       fetchNearbyPlaces({ data: { parkingLotId: id } }),
-      // 블로그·영상은 더 이상 상세페이지에 없다 (하위 라우트도 삭제).
-      // 지도 패널·카드가 필요할 때 스스로 불러오므로 여기서 미리 조회하지 않는다 —
-      // 상세페이지 1회당 D1 조회 2건이 줄어든다.
       fetchUserReviews({ data: { parkingLotId: id, limit: 7 } }),
       fetchTabCounts({ data: { parkingLotId: id } }),
       fetchRelatedParkingLots({
@@ -67,12 +52,6 @@ export const Route = createFileRoute('/wiki/$slug')({
           limit: 8,
         },
       }),
-      // 웹 후기 분위기 + 자주 나온 말 (2-1 / 2-2)
-      fetchWebSentiment({ data: { parkingLotId: id } }),
-      // 참고한 웹 글 — 제목·도메인·날짜·링크만 (2-4)
-      fetchWebSourceRefs({ data: { parkingLotId: id } }),
-      // 후기에서 함께 언급된 주차장 (3-1)
-      fetchAlternativeLots({ data: { parkingLotId: id } }),
       // 이 주차장이 속한 목적지 페이지 (#166). 발행된 목적지가 없으면 빈 배열
       // 테이블이 아직 없는 환경(마이그레이션 전)에서도 상세페이지가 죽으면 안 된다 — 블록만 비운다
       fetchDestinationsForLot({ data: { parkingLotId: id } }).catch(() => []),
@@ -83,9 +62,6 @@ export const Route = createFileRoute('/wiki/$slug')({
       reviews,
       tabCounts,
       relatedLots,
-      webSentiment,
-      webSources,
-      alternativeLots,
       destinations,
     }
   },

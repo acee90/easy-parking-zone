@@ -1,6 +1,6 @@
 # Visual Refresh 실행 계획
 
-> 근거: [design-audit-20260803.md](../design-docs/design-audit-20260803.md)
+> 현재 화면 구성 원칙은 [표면 설계](../design-docs/surface-rules.md) 참고.
 > 원칙: **UX(화면 구조·동선·기능) 변경 없음.** DAU ~2,500 운영 중이므로 각 단계는 독립 배포 가능하게 쪼개고, push=즉시 배포이므로 단계마다 빌드+라이브 확인.
 
 ## 단계

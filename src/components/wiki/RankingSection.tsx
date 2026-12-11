@@ -15,8 +15,6 @@ import type { ParkingLot } from '@/types/parking'
 type RankingLot = ParkingLot & {
   contentCounts?: {
     reviews: number
-    media: number
-    web: number
   }
 }
 
@@ -120,11 +118,9 @@ function RankingCard({ lot }: { lot: RankingLot }) {
             <span className="text-xs font-medium text-muted-foreground">쉬움</span>
             <span className="tabular-nums">{score === null ? '-' : score.toFixed(1)}</span>
           </span>
-          {counts && (counts.reviews > 0 || counts.media > 0 || counts.web > 0) && (
+          {counts && counts.reviews > 0 && (
             <span className="flex flex-wrap gap-x-2 text-xs font-medium text-muted-foreground">
               {counts.reviews > 0 && <span className="tabular-nums">리뷰 {counts.reviews}</span>}
-              {counts.media > 0 && <span className="tabular-nums">영상 {counts.media}</span>}
-              {counts.web > 0 && <span className="tabular-nums">블로그 {counts.web}</span>}
             </span>
           )}
         </div>
@@ -177,7 +173,7 @@ function RankingList({
 function LotEvidence({ lot }: { lot: RankingLot }) {
   const score = lot.difficulty.score
   const counts = lot.contentCounts
-  const totalSources = counts ? counts.reviews + counts.media + counts.web : 0
+  const totalSources = counts?.reviews ?? 0
 
   return (
     <div className="flex w-[6.5rem] shrink-0 items-center justify-end gap-3 text-sm font-semibold text-muted-foreground">

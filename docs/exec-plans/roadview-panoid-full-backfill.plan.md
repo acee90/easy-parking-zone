@@ -112,18 +112,7 @@ roadviewCheckedAt: text('roadview_checked_at'),
 
 ## 수집기 설계
 
-신규 파일 예: `scripts/collect-roadview-panoid.ts`
-
-### CLI 계약
-
-```text
-bun run scripts/collect-roadview-panoid.ts --limit=10 --dry-run
-bun run scripts/collect-roadview-panoid.ts --status=missing --limit=500
-bun run scripts/collect-roadview-panoid.ts --status=all --concurrency=2 --flush-every=25
-bun run scripts/collect-roadview-panoid.ts --lot-id=KA-20562951 --dry-run
-```
-
-필수 동작:
+향후 전수 보강 도구를 다시 도입할 경우 다음 동작을 지원한다.
 
 - 기본 대상은 `roadview_pano_id IS NULL` 또는 재수집 대상이다.
 - `--status=all`은 `available`도 다시 검사하지만 기본값으로 사용하지 않는다.
@@ -361,6 +350,5 @@ A(로드뷰 있음) → B(로드뷰 없음)로 `setPosition()` 하면 `pano_stat
 
 ## 관련 문서
 
-- [Issue #163 실행 계획: 상세 헤더 지도와 로드뷰 UX](./issue-163-roadview-map-ui.md)
 - [Naver Maps API Panorama class](https://navermaps.github.io/maps.js.ncp/docs/naver.maps.Panorama.html)
 - [Naver Maps API panorama module](https://navermaps.github.io/maps.js.ncp/docs/module-panorama.html)

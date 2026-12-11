@@ -38,8 +38,6 @@ export const Route = createFileRoute('/admin/reports')({
 })
 
 const TARGET_TYPE_LABELS: Record<string, string> = {
-  web_source: '웹소스',
-  media: '미디어',
   review: '리뷰',
 }
 
@@ -151,7 +149,7 @@ function AdminReportsPage() {
           ))}
         </div>
         <div className="flex gap-1 bg-white rounded-lg border p-1">
-          {(['all', 'web_source', 'media', 'review'] as const).map((t) => (
+          {(['all', 'review'] as const).map((t) => (
             <button
               key={t}
               onClick={() => handleTargetTypeChange(t)}

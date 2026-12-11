@@ -1,7 +1,6 @@
 import { POPULAR_DESTINATIONS } from '@/lib/popular-destinations'
 import { MIN_DETAIL_SIGNALS, MIN_EDITORIAL_LENGTH } from '@/lib/seo-indexing'
 import { VERIFIED_PARKING_GUIDES } from '@/lib/verified-parking-guides'
-import { nonAggregatorSql } from './crawlers/lib/aggregator-domains'
 
 const guideIds = VERIFIED_PARKING_GUIDES.map(({ id }) => `'${id}'`).join(', ')
 const destinationIds = POPULAR_DESTINATIONS.map(({ id }) => `'${id}'`).join(', ')
@@ -59,7 +58,6 @@ const structuralCohort = `(
    + CASE WHEN p.phone IS NOT NULL AND p.phone <> '' THEN 1 ELSE 0 END
    + CASE WHEN p.curation_tag IS NOT NULL THEN 1 ELSE 0 END) >= 2
   OR s.ai_summary IS NOT NULL OR p.curation_reason IS NOT NULL
-  OR EXISTS (SELECT 1 FROM web_sources w WHERE w.parking_lot_id = p.id AND w.filter_passed_v2 IS NOT 0)
   OR p.id IN (SELECT parking_lot_id FROM destination_lots WHERE destination_id IN (${destinationIds}))
 )`
 
@@ -69,7 +67,4 @@ export const INDEXABLE_LOT_SQL = `(
   OR ${editorial.map(hasEditorial).join(' OR ')}
   OR (${structuralCohort} AND (${signals}) >= ${MIN_DETAIL_SIGNALS})
   OR EXISTS (SELECT 1 FROM user_reviews r WHERE r.parking_lot_id = p.id AND r.is_seed = 0)
-  OR EXISTS (SELECT 1 FROM parking_media m WHERE m.parking_lot_id = p.id)
-  OR EXISTS (SELECT 1 FROM web_sources ws WHERE ws.parking_lot_id = p.id
-    AND ws.relevance_score >= 40 AND ${nonAggregatorSql('ws')})
 )`
