@@ -1,7 +1,7 @@
 import { generateFaqItems } from '@/lib/faq-generator'
 import { isUnsetTimeRange, pricingLabel } from '@/lib/parking-display'
 import type { ParkingRegion } from '@/lib/parking-regions'
-import { makeParkingSlug } from '@/lib/slug'
+import { parkingPath } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
 
@@ -58,7 +58,6 @@ export function buildParkingLotJsonLd(
   realReviewCount = 0,
   realReviewScore: number | null = null,
 ) {
-  const slug = makeParkingSlug(lot.name, lot.id)
   const openingHours = buildOpeningHours(lot.operatingHours)
   const guide = getVerifiedParkingGuide(lot.id)
   const feeLabel = pricingLabel(guide?.pricing ?? lot.pricing)
@@ -76,7 +75,7 @@ export function buildParkingLotJsonLd(
       latitude: lot.lat,
       longitude: lot.lng,
     },
-    url: `${SITE_URL}/wiki/${encodeURI(slug)}`,
+    url: getParkingCanonicalUrl(lot),
     ...(lot.totalSpaces > 0 && { maximumAttendeeCapacity: lot.totalSpaces }),
     ...(lot.phone && { telephone: lot.phone }),
     ...(openingHours.length > 0 && { openingHoursSpecification: openingHours }),
@@ -127,7 +126,7 @@ export function buildParkingFaqJsonLd(lot: ParkingLot, relatedLots: ParkingLot[]
 }
 
 export function getParkingCanonicalUrl(lot: ParkingLot): string {
-  return `${SITE_URL}/wiki/${encodeURI(makeParkingSlug(lot.name, lot.id))}`
+  return `${SITE_URL}${parkingPath(lot)}`
 }
 
 /**

@@ -1,6 +1,8 @@
 import { createFileRoute, Link, notFound, Outlet, redirect } from '@tanstack/react-router'
 import { DEFAULT_FIELD_SOURCES, stripUnverifiedEdits } from '@/lib/lot-field-groups'
 import { formatPricing } from '@/lib/parking-display'
+import { getParkingCanonicalUrl } from '@/lib/parking-jsonld'
+import { getParkingVisitCheck } from '@/lib/parking-visit-checks'
 import { shouldIndexParkingDetail } from '@/lib/seo-indexing'
 import { makeParkingSlug, parseIdFromSlug } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
@@ -69,8 +71,7 @@ export const Route = createFileRoute('/wiki/$slug')({
     const lot = loaderData?.lot
     if (!lot) return {}
     const tabCounts = loaderData?.tabCounts
-    // 색인 판정도 확인 안 된 제보는 빼고 센다 — 유저가 채운 값 하나로 thin 페이지가
-    // sitemap 에 들어가면, 구글이 보는 내용과 우리가 근거로 삼은 내용이 어긋난다
+    // 확인하지 않은 제보만으로 색인 허용 여부가 바뀌지 않도록 한다.
     const shouldIndex = shouldIndexParkingDetail(
       stripUnverifiedEdits(lot, lot.fieldSources ?? DEFAULT_FIELD_SOURCES),
       tabCounts,
@@ -78,9 +79,14 @@ export const Route = createFileRoute('/wiki/$slug')({
     const robotsContent = shouldIndex
       ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
       : 'noindex, follow, max-image-preview:large'
-    const slug = makeParkingSlug(lot.name, lot.id)
-    const canonicalUrl = `https://easy-parking.xyz/wiki/${encodeURI(slug)}`
-    const title = `${lot.name} - 주차 난이도/요금/정보 | 쉬운주차장`
+    const canonicalUrl = getParkingCanonicalUrl(lot)
+    const guide = getVerifiedParkingGuide(lot.id)
+    const visitCheck = getParkingVisitCheck(lot.id)
+    const title = guide
+      ? `${lot.name} 요금과 이용 안내 | 쉬운주차장`
+      : visitCheck
+        ? `${lot.name} · ${visitCheck.topic} 및 주차 요금 | 쉬운주차장`
+        : `${lot.name} - 주차 난이도/요금/정보 | 쉬운주차장`
     // 요금 표기는 `formatPricing` 하나만 쓴다. 여기서 문자열을 따로 만들던 탓에
     // 요금표가 없는 곳(2026-09-04 실측 1,807곳)에 **"기본 0분 0원"** 이 나갔다.
     // 공짜처럼 읽히는 문구가 검색 결과 설명에 그대로 노출됐고, 화면은 같은 곳을
@@ -89,7 +95,6 @@ export const Route = createFileRoute('/wiki/$slug')({
     const pricing = formatPricing(lot.pricing)
     // 모르는 값은 설명에서 뺀다. 화면은 칸을 비우지 않고 "정보 없음"을 남기지만,
     // 검색 결과 설명은 길이가 한정돼 있어 없는 정보를 적을 자리가 아깝다.
-    const guide = getVerifiedParkingGuide(lot.id)
     const pricingDesc = pricing.isUnknown ? null : pricing.primary
     const scoreDesc = lot.difficulty.score ? lot.difficulty.score.toFixed(1) : '정보없음'
     const curationPrefix =
@@ -104,9 +109,11 @@ export const Route = createFileRoute('/wiki/$slug')({
     const reviewDesc = realReviews > 0 ? ` 실제 이용자 후기 ${realReviews}개.` : ''
     const desc = guide
       ? `${lot.name} (${lot.address}). ${guide.summary} 운영사 공식 안내 ${guide.checkedAt} 확인.${reviewDesc}`
-      : `${curationPrefix}${lot.name} (${lot.address}) 주차 난이도 ${scoreDesc}${
-          pricingDesc ? `, ${pricingDesc}` : ''
-        }.${reviewDesc}`
+      : visitCheck
+        ? `${lot.name} (${lot.address}). ${visitCheck.advice}${reviewDesc}`
+        : `${curationPrefix}${lot.name} (${lot.address}) 주차 난이도 ${scoreDesc}${
+            pricingDesc ? `, ${pricingDesc}` : ''
+          }.${reviewDesc}`
 
     // canonical/JSON-LD는 TanStack Start head API의 links/scripts가 SSR HTML에
     // 직렬화되지 않아 $slug.index.tsx에서 React 19 metadata hoisting으로 직접 렌더한다.

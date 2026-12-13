@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRight, Compass, MapPin } from 'lucide-react'
 import { PopularDestinations } from '@/components/near/PopularDestinations'
+import { ParkingVisitLinks } from '@/components/wiki/ParkingVisitLinks'
 import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
 import { PARKING_REGIONS } from '@/lib/parking-regions'
 
@@ -70,6 +71,7 @@ function HomePage() {
             >
               전체 주차장 목록 <ArrowRight className="size-4" />
             </a>
+            <ParkingVisitLinks />
           </section>
 
           <VerifiedGuideLinks />

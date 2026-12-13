@@ -11,6 +11,10 @@ export function makeParkingSlug(name: string, id: string): string {
   return `${toSlug(name)}-${id}`
 }
 
+export function parkingPath(lot: { name: string; id: string }): string {
+  return `/wiki/${encodeURI(makeParkingSlug(lot.name, lot.id))}`
+}
+
 /**
  * 목적지 slug: "석촌역-D-0001". 주차장과 같은 규칙(이름-id)이라
  * 이름이 바뀌어도 id 로 해석되고, 같은 이름의 역이 둘이어도 충돌하지 않는다 (#166)
