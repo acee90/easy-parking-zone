@@ -217,7 +217,7 @@ export default {
     // 동적 라우트($id)가 404를 반환하는 문제 우회 — worker-entry에서 직접 처리
     if (url.pathname.match(/^\/sitemap(-\w+)?\.xml$/) || url.pathname.startsWith('/sitemap/')) {
       const { handleSitemap } = await import('./sitemap-handler')
-      return handleSitemap(url.pathname, env.DB)
+      return handleSitemap(url.pathname, request.method)
     }
 
     if (url.pathname === '/.well-known/api-catalog') {

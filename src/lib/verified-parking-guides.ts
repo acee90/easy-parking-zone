@@ -1,5 +1,5 @@
 import { estimateFee } from '@/lib/parking-fee'
-import { makeParkingSlug } from '@/lib/slug'
+import { parkingPath } from '@/lib/slug'
 import type { ParkingLot } from '@/types/parking'
 
 export interface VerifiedParkingGuide {
@@ -284,7 +284,7 @@ export function getVerifiedParkingGuide(id: string) {
 }
 
 export function verifiedGuidePath(guide: VerifiedParkingGuide) {
-  return `/wiki/${encodeURI(makeParkingSlug(guide.name, guide.id))}`
+  return parkingPath(guide)
 }
 
 /** 구매·영화 할인 없이, 같은 날 주차하는 경우. 무료 회차 후 기본요금 소급을 구분한다. */

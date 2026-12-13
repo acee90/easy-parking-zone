@@ -18,7 +18,7 @@ function AdminToolsPage() {
     setSitemapMessage('')
 
     try {
-      const response = await fetch('/sitemap-test.xml')
+      const response = await fetch('/sitemap.xml')
       if (!response.ok) {
         setSitemapStatus('error')
         setSitemapMessage(`HTTP ${response.status}: ${response.statusText}`)
@@ -37,13 +37,21 @@ function AdminToolsPage() {
       const parser = new DOMParser()
       const doc = parser.parseFromString(text, 'application/xml')
 
-      if (doc.getElementsByTagName('parsererror').length > 0) {
+      if (
+        doc.getElementsByTagName('parsererror').length > 0 ||
+        doc.documentElement.localName !== 'urlset'
+      ) {
         setSitemapStatus('error')
         setSitemapMessage('XML 파싱 실패')
         return
       }
 
       const urls = doc.getElementsByTagName('url')
+      if (!urls.length) {
+        setSitemapStatus('error')
+        setSitemapMessage('사이트맵에 등록된 URL이 없습니다.')
+        return
+      }
       setSitemapStatus('success')
       setSitemapMessage(`✓ 사이트맵 정상 (Content-Type: ${contentType}, URLs: ${urls.length}개)`)
     } catch (err) {
@@ -84,26 +92,13 @@ function AdminToolsPage() {
               </div>
             )}
 
-            <div className="text-xs text-gray-500 space-y-1">
-              <p>
-                • <code>/sitemap-index.xml</code> 인덱스 — 모든 주차장 사이트맵 링크
-              </p>
-              <p>
-                • <code>/sitemap-parking.xml</code> — GSC 재등록용 핵심 주차장
-              </p>
-              <p>
-                • <code>/sitemap-priority.xml</code> — 우선 색인 대상 주차장
-              </p>
-              <p>
-                • <code>/sitemap-static.xml</code> — 홈, 위키 등 정적 페이지
-              </p>
-              <p>
-                • <code>/sitemap-N.xml</code> — 주차장 (0~N 페이지, 각 5000개)
-              </p>
-              <p>
-                • <code>/sitemap-test.xml</code> — 테스트 (상위 10개 주차장)
-              </p>
-            </div>
+            <p className="text-xs text-gray-500">
+              홈에서 소개하는 주차장만 담은
+              <a className="ml-1 underline" href="/sitemap.xml">
+                단일 사이트맵
+              </a>
+              을 제출하세요.
+            </p>
           </div>
 
           <div className="flex gap-2 flex-wrap">
@@ -139,15 +134,9 @@ function AdminToolsPage() {
       <div className="bg-white rounded-lg border p-6">
         <div className="space-y-3">
           <h3 className="font-semibold text-base">robots.txt</h3>
-          <div className="bg-gray-50 rounded p-3 text-xs font-mono text-gray-700 overflow-auto">
-            <pre>{`User-agent: *
-Allow: /
-Disallow: /admin/
-
-Sitemap: https://easy-parking.xyz/sitemap-parking.xml
-Sitemap: https://easy-parking.xyz/sitemap-priority.xml
-Sitemap: https://easy-parking.xyz/sitemap-index.xml`}</pre>
-          </div>
+          <a href="/robots.txt" className="text-sm text-primary underline">
+            배포된 robots.txt 확인
+          </a>
         </div>
       </div>
     </div>

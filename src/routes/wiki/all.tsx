@@ -68,7 +68,7 @@ const fetchAllLots = createServerFn({ method: 'GET' })
     const prefixes = regionDef ? regionDef.prefixes : region ? [region] : []
 
     // 사용자 입력은 drizzle sql 템플릿으로 파라미터 바인딩 (주입 방지 + ? 바인딩 정상화).
-    // 사이트맵과 같은 조건으로 상세 페이지를 연결한다.
+    // 사이트맵에 선별한 곳 외에도 이용자가 기존 목록을 계속 탐색할 수 있게 한다.
     const conditions: SQL[] = [sql.raw(INDEXABLE_LOT_SQL)]
     if (prefixes.length > 0) {
       conditions.push(

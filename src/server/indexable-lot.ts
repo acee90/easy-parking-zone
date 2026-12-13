@@ -61,7 +61,7 @@ const structuralCohort = `(
   OR p.id IN (SELECT parking_lot_id FROM destination_lots WHERE destination_id IN (${destinationIds}))
 )`
 
-/** /wiki/all과 사이트맵의 개수·목록 쿼리가 공유하는 발견 후보. 상세 robots의 콘텐츠 신호를 만족해야 한다. */
+/** /wiki/all 탐색 목록의 후보. 사이트맵은 이 목록과 별도로 편집한다. */
 export const INDEXABLE_LOT_SQL = `(
   p.id IN (${guideIds})
   OR ${editorial.map(hasEditorial).join(' OR ')}

@@ -18,6 +18,7 @@ import {
   getParkingCanonicalUrl,
 } from '@/lib/parking-jsonld'
 import { getRegionForAddress } from '@/lib/parking-regions'
+import { getParkingVisitCheck } from '@/lib/parking-visit-checks'
 import { makeParkingSlug } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 
@@ -33,6 +34,7 @@ function WikiDetailPage() {
 
   const router = useRouter()
   const verifiedGuide = getVerifiedParkingGuide(lot.id)
+  const visitCheck = getParkingVisitCheck(lot.id)
   const summary = verifiedGuide ? undefined : lot.aiSummary
   const pricingTip = verifiedGuide ? undefined : lot.aiTipPricing
   const slug = makeParkingSlug(lot.name, lot.id)
@@ -118,6 +120,18 @@ function WikiDetailPage() {
               중요한 순서대로다. 위치·요금 계산·주변 비교는 "갈지 말지" 정한 뒤에 보는 값이다. */}
 
           {verifiedGuide && <VerifiedParkingGuideSection guide={verifiedGuide} />}
+
+          {visitCheck && (
+            <section aria-labelledby="visit-check-title">
+              <h2 id="visit-check-title" className="text-[17px] font-extrabold text-ink">
+                방문 전 확인할 점 · {visitCheck.topic}
+              </h2>
+              <p className="mt-2">{visitCheck.advice}</p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                운전자 후기를 참고한 안내입니다. 방문 시간과 현장 상황에 따라 다를 수 있습니다.
+              </p>
+            </section>
+          )}
 
           {(summary || pricingTip) && (
             <section className="flex flex-col">
