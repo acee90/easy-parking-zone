@@ -77,6 +77,13 @@ describe('단일 주차장 사이트맵', () => {
     expect(response.headers.get('Location')).toBe(`${site}/sitemap.xml`)
   })
 
+  it('sitemap-pages.xml 별칭은 sitemap.xml과 같은 본문을 응답한다', async () => {
+    const alias = handleSitemap('/sitemap-pages.xml', 'GET')
+    expect(alias.status).toBe(200)
+    expect(alias.headers.get('Content-Type')).toBe('application/xml; charset=utf-8')
+    expect(await alias.text()).toBe(await handleSitemap('/sitemap.xml', 'GET').text())
+  })
+
   it('알 수 없는 파일은 404를 반환한다', () => {
     expect(handleSitemap('/sitemap-999.xml', 'GET').status).toBe(404)
     expect(handleSitemap('/sitemap/invalid', 'GET').status).toBe(404)
