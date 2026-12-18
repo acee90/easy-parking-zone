@@ -1,7 +1,8 @@
 // Search Console URL 검사 API로 사이트맵 URL의 색인 상태를 읽어 JSON으로 저장한다.
 // 외부 의존성 없이 Node 22만 쓴다. 서비스 계정 키는 환경변수로만 받고 출력하지 않는다.
 //
-//   GSC_SERVICE_ACCOUNT_JSON  서비스 계정 키 JSON 전체 (필수)
+//   GSC_ACCESS_TOKEN          이미 발급된 액세스 토큰 (Workload Identity Federation용, 있으면 키가 필요 없다)
+//   GSC_SERVICE_ACCOUNT_JSON  서비스 계정 키 JSON 전체 (GSC_ACCESS_TOKEN이 없을 때 필수)
 //   GSC_SITE_URL              기본 sc-domain:easy-parking.xyz
 //   SITEMAP_URL               기본 https://easy-parking.xyz/sitemap-pages.xml
 //   GSC_OUT                   기본 gsc-index-status.json
@@ -100,9 +101,11 @@ async function inspect(token, siteUrl, url) {
 }
 
 async function main() {
+  const presetToken = process.env.GSC_ACCESS_TOKEN
   const raw = process.env.GSC_SERVICE_ACCOUNT_JSON
-  if (!raw) throw new Error('GSC_SERVICE_ACCOUNT_JSON 시크릿이 없습니다.')
-  const account = JSON.parse(raw)
+  if (!presetToken && !raw) {
+    throw new Error('GSC_ACCESS_TOKEN 또는 GSC_SERVICE_ACCOUNT_JSON이 필요합니다.')
+  }
   const siteUrl = process.env.GSC_SITE_URL || 'sc-domain:easy-parking.xyz'
   const sitemapUrl = process.env.SITEMAP_URL || 'https://easy-parking.xyz/sitemap-pages.xml'
   const out = process.env.GSC_OUT || 'gsc-index-status.json'
@@ -112,7 +115,7 @@ async function main() {
   const urls = parseSitemapUrls(await sitemapRes.text())
   if (urls.length === 0) throw new Error('사이트맵에서 URL을 찾지 못했습니다.')
 
-  const token = await getAccessToken(account)
+  const token = presetToken || (await getAccessToken(JSON.parse(raw)))
   const results = []
   for (const url of urls) {
     results.push(await inspect(token, siteUrl, url))
