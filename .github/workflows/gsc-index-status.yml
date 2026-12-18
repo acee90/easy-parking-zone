@@ -7,7 +7,6 @@ on:
 permissions:
   contents: read
   issues: write
-  id-token: write # Workload Identity Federation(키 없는 인증)용
 
 jobs:
   inspect:
@@ -19,22 +18,10 @@ jobs:
         with:
           node-version: 22
 
-      # 저장소 변수(Settings > Secrets and variables > Actions > Variables) 두 개가 필요하다.
-      #   GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<번호>/locations/global/workloadIdentityPools/<풀>/providers/<공급자>
-      #   GCP_SERVICE_ACCOUNT             <이름>@<프로젝트ID>.iam.gserviceaccount.com
-      # 둘 다 비밀이 아니다. 서비스 계정 키는 쓰지 않는다.
-      - name: 구글 인증 (Workload Identity Federation)
-        id: auth
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/webmasters.readonly
-
+      # 저장소 시크릿 GSC_SERVICE_ACCOUNT_JSON(서비스 계정 키 JSON 전체)이 필요하다.
       - name: URL 검사 실행
         env:
-          GSC_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
           GSC_OUT: gsc-index-status.json
         run: node scripts/gsc-index-status.mjs
 
