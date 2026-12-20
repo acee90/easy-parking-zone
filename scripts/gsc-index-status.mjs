@@ -1,8 +1,11 @@
 // Search Console URL 검사 API로 사이트맵 URL의 색인 상태를 읽어 JSON으로 저장한다.
-// 외부 의존성 없이 Node 22만 쓴다. 서비스 계정 키는 환경변수로만 받고 출력하지 않는다.
+// 외부 의존성 없이 Node 22만 쓴다. 인증 정보는 환경변수로만 받고 출력하지 않는다.
+// 인증은 아래 셋 중 하나가 있으면 되고, 여러 개가 있으면 위에서부터 쓴다.
 //
-//   GSC_ACCESS_TOKEN          이미 발급된 액세스 토큰 (Workload Identity Federation용, 있으면 키가 필요 없다)
-//   GSC_SERVICE_ACCOUNT_JSON  서비스 계정 키 JSON 전체 (GSC_ACCESS_TOKEN이 없을 때 필수)
+//   GSC_ACCESS_TOKEN          이미 발급된 액세스 토큰
+//   GSC_OAUTH_JSON            속성 소유자 계정의 OAuth 정보 JSON (client_id, client_secret, refresh_token).
+//                             scripts/gsc-oauth-token.mjs로 만든다.
+//   GSC_SERVICE_ACCOUNT_JSON  서비스 계정 키 JSON 전체. 그 계정이 속성 사용자로 추가돼 있어야 한다.
 //   GSC_SITE_URL              기본 sc-domain:easy-parking.xyz
 //   SITEMAP_URL               기본 https://easy-parking.xyz/sitemap-pages.xml
 //   GSC_OUT                   기본 gsc-index-status.json
@@ -73,20 +76,48 @@ export function summarize(results) {
   return { total: results.length, indexed, errors, byCoverageState }
 }
 
-async function getAccessToken(account) {
+// 환경변수에서 쓸 인증 방식을 고른다. 값이 비어 있으면 없는 것으로 본다.
+export function pickAuth(env) {
+  if (env.GSC_ACCESS_TOKEN) return { kind: 'token', token: env.GSC_ACCESS_TOKEN }
+  if (env.GSC_OAUTH_JSON) return { kind: 'oauth', credentials: JSON.parse(env.GSC_OAUTH_JSON) }
+  if (env.GSC_SERVICE_ACCOUNT_JSON) {
+    return { kind: 'serviceAccount', account: JSON.parse(env.GSC_SERVICE_ACCOUNT_JSON) }
+  }
+  throw new Error('GSC_ACCESS_TOKEN, GSC_OAUTH_JSON, GSC_SERVICE_ACCOUNT_JSON 중 하나가 필요합니다.')
+}
+
+export function refreshTokenParams(credentials) {
+  for (const key of ['client_id', 'client_secret', 'refresh_token']) {
+    if (!credentials?.[key]) throw new Error(`GSC_OAUTH_JSON에 ${key}가 없습니다.`)
+  }
+  return {
+    grant_type: 'refresh_token',
+    client_id: credentials.client_id,
+    client_secret: credentials.client_secret,
+    refresh_token: credentials.refresh_token,
+  }
+}
+
+async function requestToken(params) {
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion: buildJwt(account),
-    }),
+    body: new URLSearchParams(params),
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok || !body.access_token) {
     throw new Error(`토큰 발급 실패 HTTP ${res.status} ${body.error ?? ''} ${body.error_description ?? ''}`)
   }
   return body.access_token
+}
+
+async function getAccessToken(auth) {
+  if (auth.kind === 'token') return auth.token
+  if (auth.kind === 'oauth') return requestToken(refreshTokenParams(auth.credentials))
+  return requestToken({
+    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion: buildJwt(auth.account),
+  })
 }
 
 async function inspect(token, siteUrl, url) {
@@ -101,11 +132,7 @@ async function inspect(token, siteUrl, url) {
 }
 
 async function main() {
-  const presetToken = process.env.GSC_ACCESS_TOKEN
-  const raw = process.env.GSC_SERVICE_ACCOUNT_JSON
-  if (!presetToken && !raw) {
-    throw new Error('GSC_ACCESS_TOKEN 또는 GSC_SERVICE_ACCOUNT_JSON이 필요합니다.')
-  }
+  const auth = pickAuth(process.env)
   const siteUrl = process.env.GSC_SITE_URL || 'sc-domain:easy-parking.xyz'
   const sitemapUrl = process.env.SITEMAP_URL || 'https://easy-parking.xyz/sitemap-pages.xml'
   const out = process.env.GSC_OUT || 'gsc-index-status.json'
@@ -115,7 +142,7 @@ async function main() {
   const urls = parseSitemapUrls(await sitemapRes.text())
   if (urls.length === 0) throw new Error('사이트맵에서 URL을 찾지 못했습니다.')
 
-  const token = presetToken || (await getAccessToken(JSON.parse(raw)))
+  const token = await getAccessToken(auth)
   const results = []
   for (const url of urls) {
     results.push(await inspect(token, siteUrl, url))

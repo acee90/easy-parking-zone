@@ -18,9 +18,12 @@ jobs:
         with:
           node-version: 22
 
-      # 저장소 시크릿 GSC_SERVICE_ACCOUNT_JSON(서비스 계정 키 JSON 전체)이 필요하다.
+      # 저장소 시크릿 GSC_OAUTH_JSON(속성 소유자 계정의 OAuth 정보)이 필요하다.
+      # 로컬에서 scripts/gsc-oauth-token.mjs를 한 번 실행해 만든다.
+      # GSC_OAUTH_JSON이 없으면 GSC_SERVICE_ACCOUNT_JSON(서비스 계정 키)을 쓴다.
       - name: URL 검사 실행
         env:
+          GSC_OAUTH_JSON: ${{ secrets.GSC_OAUTH_JSON }}
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
           GSC_OUT: gsc-index-status.json
         run: node scripts/gsc-index-status.mjs

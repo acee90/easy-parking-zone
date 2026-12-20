@@ -1,7 +1,14 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-// @ts-expect-error 타입 선언 없는 .mjs 스크립트
-import { buildJwt, parseSitemapUrls, summarize, toResult } from '../../scripts/gsc-index-status.mjs'
+import {
+  buildJwt,
+  parseSitemapUrls,
+  pickAuth,
+  refreshTokenParams,
+  summarize,
+  toResult,
+  // @ts-expect-error 타입 선언 없는 .mjs 스크립트
+} from '../../scripts/gsc-index-status.mjs'
 
 describe('Search Console 색인 상태 스크립트', () => {
   it('서비스 계정 JWT를 RS256으로 서명한다', () => {
@@ -27,6 +34,38 @@ describe('Search Console 색인 상태 스크립트', () => {
       .update(`${header}.${claim}`)
       .verify(publicKey, signature, 'base64url')
     expect(ok).toBe(true)
+  })
+
+  it('인증 방식을 액세스 토큰, OAuth, 서비스 계정 순으로 고른다', () => {
+    const oauth = JSON.stringify({ client_id: 'id', client_secret: 'secret', refresh_token: 'rt' })
+    const key = JSON.stringify({ client_email: 'bot@example.iam.gserviceaccount.com' })
+    expect(
+      pickAuth({ GSC_ACCESS_TOKEN: 't', GSC_OAUTH_JSON: oauth, GSC_SERVICE_ACCOUNT_JSON: key }),
+    ).toEqual({ kind: 'token', token: 't' })
+    expect(pickAuth({ GSC_OAUTH_JSON: oauth, GSC_SERVICE_ACCOUNT_JSON: key }).kind).toBe('oauth')
+    expect(pickAuth({ GSC_OAUTH_JSON: '', GSC_SERVICE_ACCOUNT_JSON: key }).kind).toBe(
+      'serviceAccount',
+    )
+    expect(() => pickAuth({})).toThrow('중 하나가 필요합니다')
+  })
+
+  it('리프레시 토큰 교환 요청을 만들고 빠진 값을 알려 준다', () => {
+    expect(
+      refreshTokenParams({
+        type: 'authorized_user',
+        client_id: 'id',
+        client_secret: 'secret',
+        refresh_token: 'rt',
+      }),
+    ).toEqual({
+      grant_type: 'refresh_token',
+      client_id: 'id',
+      client_secret: 'secret',
+      refresh_token: 'rt',
+    })
+    expect(() => refreshTokenParams({ client_id: 'id', client_secret: 'secret' })).toThrow(
+      'refresh_token',
+    )
   })
 
   it('사이트맵 loc를 중복 없이 뽑고 &amp;를 되돌린다', () => {
