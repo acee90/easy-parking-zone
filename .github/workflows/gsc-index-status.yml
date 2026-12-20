@@ -1,0 +1,54 @@
+name: Search Console 색인 상태 점검
+
+# 수동 실행 전용이다. 결과는 "색인 상태 점검 로그" 이슈에 댓글로 남긴다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 저장소 시크릿 GSC_OAUTH_JSON(속성 소유자 계정의 OAuth 정보)이 필요하다.
+      # 로컬에서 scripts/gsc-oauth-token.mjs를 한 번 실행해 만든다.
+      # GSC_OAUTH_JSON이 없으면 GSC_SERVICE_ACCOUNT_JSON(서비스 계정 키)을 쓴다.
+      - name: URL 검사 실행
+        env:
+          GSC_OAUTH_JSON: ${{ secrets.GSC_OAUTH_JSON }}
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          GSC_OUT: gsc-index-status.json
+        run: node scripts/gsc-index-status.mjs
+
+      - name: 결과를 이슈 댓글로 남기기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="색인 상태 점검 로그"
+          NUM=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -z "$NUM" ]; then
+            URL=$(gh issue create --title "$TITLE" --body "scripts/gsc-index-status.mjs 결과를 댓글로 쌓는 이슈입니다. 닫지 마세요.")
+            NUM=${URL##*/}
+          fi
+          {
+            echo "### 실행 $(date -u +'%F %T') UTC (run ${{ github.run_id }})"
+            echo
+            jq -r '.summary | "- 검사 \(.total)개 / 색인됨(PASS) \(.indexed)개 / 오류 \(.errors)개"' gsc-index-status.json
+            echo
+            echo "<details><summary>JSON</summary>"
+            echo
+            echo '```json'
+            jq -c '.' gsc-index-status.json
+            echo '```'
+            echo "</details>"
+          } > comment.md
+          gh issue comment "$NUM" --body-file comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
