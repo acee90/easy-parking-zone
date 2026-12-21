@@ -79,7 +79,7 @@ function ReviewsListPage() {
                   {avgScore === null ? '-' : avgScore.toFixed(1)}
                 </span>
               </div>
-              <p className="text-xs text-zinc-500">후기·웹 글·주차장 정보를 합친 점수</p>
+              <p className="text-xs text-zinc-500">주차장 구조와 이용자 리뷰를 합친 점수</p>
             </div>
             <div className="flex flex-1 flex-col gap-1">
               <div className="flex items-center gap-2 text-xl font-bold text-zinc-900">

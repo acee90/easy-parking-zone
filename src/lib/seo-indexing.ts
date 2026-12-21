@@ -1,3 +1,4 @@
+import { getParkingVisitCheck } from '@/lib/parking-visit-checks'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
 
@@ -85,7 +86,13 @@ export function shouldIndexParkingDetail(lot: ParkingLot, tabCounts: ParkingTabC
   const reviewCount = tabCounts?.reviews ?? 0
 
   if (reviewCount > 0) return true
-  if (getVerifiedParkingGuide(lot.id) || hasParkingDetailEditorialContent(lot)) return true
+  if (
+    getVerifiedParkingGuide(lot.id) ||
+    getParkingVisitCheck(lot.id) ||
+    hasParkingDetailEditorialContent(lot)
+  ) {
+    return true
+  }
 
-  return getParkingDetailSeoSignalCount(lot) >= MIN_DETAIL_SIGNALS
+  return false
 }

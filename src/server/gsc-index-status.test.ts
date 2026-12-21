@@ -116,6 +116,30 @@ describe('Search Console 색인 상태 스크립트', () => {
         },
       },
     )
+    expect(empty.referringUrls).toEqual([])
+  })
+
+  it('toResult는 진단 필드(fetch, canonical, sitemap, referringUrls)를 보존한다', () => {
+    const detailed = toResult('https://e/detail', {
+      inspectionResult: {
+        indexStatusResult: {
+          verdict: 'NEUTRAL',
+          coverageState: 'Crawled - currently not indexed',
+          pageFetchState: 'SUCCESSFUL',
+          userCanonical: 'https://e/detail',
+          googleCanonical: 'https://e/other',
+          sitemap: ['https://e/sitemap-pages.xml'],
+          referringUrls: ['https://velog.io/post'],
+        },
+      },
+    })
+    expect(detailed).toMatchObject({
+      pageFetchState: 'SUCCESSFUL',
+      userCanonical: 'https://e/detail',
+      googleCanonical: 'https://e/other',
+      sitemap: ['https://e/sitemap-pages.xml'],
+      referringUrls: ['https://velog.io/post'],
+    })
   })
 
   it('runPool은 동시 실행 수를 지키고 입력 순서대로 결과를 돌려준다', async () => {

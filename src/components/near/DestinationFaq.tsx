@@ -46,7 +46,7 @@ export function buildDestinationFaq(
   if (easiest) {
     items.push({
       q: `${dest.name} 근처에서 초보 운전자가 대기 쉬운 곳은 어디인가요?`,
-      a: `후기와 웹 글로 계산한 난이도 점수가 가장 높은 곳은 ${easiest.lot.name}(${easiest.lot.difficulty.score?.toFixed(1)}점)입니다.`,
+      a: `난이도 점수가 가장 높은 곳은 ${easiest.lot.name}(${easiest.lot.difficulty.score?.toFixed(1)}점)입니다.`,
     })
   }
 
