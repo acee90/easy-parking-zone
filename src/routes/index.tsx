@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRight, Compass, MapPin } from 'lucide-react'
+import { EditorialGuideLinks } from '@/components/guides/EditorialGuideLinks'
 import { PopularDestinations } from '@/components/near/PopularDestinations'
 import { ParkingVisitLinks } from '@/components/wiki/ParkingVisitLinks'
 import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
@@ -45,6 +46,7 @@ function HomePage() {
         </section>
 
         <PopularDestinations />
+        <EditorialGuideLinks />
         <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <section aria-labelledby="find-title" className="rounded-[10px] bg-white px-5 py-6">
             <h2 id="find-title" className="text-xl font-bold text-ink">
