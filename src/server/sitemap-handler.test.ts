@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { ParkingVisitLinks } from '@/components/wiki/ParkingVisitLinks'
 import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
+import { EDITORIAL_GUIDES, GUIDE_INDEX_LASTMOD, guidePath } from '@/lib/editorial-guides'
 import { PARKING_VISIT_CHECKS } from '@/lib/parking-visit-checks'
 import { parseIdFromSlug } from '@/lib/slug'
 import { VERIFIED_PARKING_GUIDES } from '@/lib/verified-parking-guides'
@@ -31,7 +32,7 @@ describe('단일 주차장 사이트맵', () => {
     }
   })
 
-  it('홈과 탐색 목록, 지역 허브, 목적지, 안내 상세 21곳을 중복 없이 발행한다', async () => {
+  it('홈과 탐색 목록, 지역 허브, 가이드, 목적지, 안내 상세 21곳을 중복 없이 발행한다', async () => {
     const db = fakeDb([
       { slug: '강남역', updated_at: '2026-12-01 03:00:00' },
       { slug: '성수역', updated_at: null },
@@ -49,9 +50,20 @@ describe('단일 주차장 사이트맵', () => {
     expect(urls).toContain(`${site}/`)
     expect(urls).toContain(`${site}/wiki/all`)
     expect(urls).toContain(`${site}/near`)
+    expect(urls).toContain(`${site}/guides`)
     expect(urls).toContain(`${site}/wiki/region/${encodeURIComponent('서울')}`)
     expect(urls).toContain(`${site}/near/${encodeURI('강남역')}`)
     expect(urls).toContain(`${site}/near/${encodeURI('성수역')}`)
+    const guideIndexEntry = entries.find(
+      (entry) => entry.querySelector('loc')?.textContent === `${site}/guides`,
+    )
+    expect(guideIndexEntry?.querySelector('lastmod')?.textContent).toBe(GUIDE_INDEX_LASTMOD)
+    for (const guide of EDITORIAL_GUIDES) {
+      const target = `${site}${guidePath(guide.slug)}`
+      const entry = entries.find((e) => e.querySelector('loc')?.textContent === target)
+      expect(entry, target).toBeTruthy()
+      expect(entry?.querySelector('lastmod')?.textContent).toBe(guide.updatedAt)
+    }
     const lots = [...VERIFIED_PARKING_GUIDES, ...PARKING_VISIT_CHECKS]
     const details = urls.filter((url) => {
       const { pathname } = new URL(url)

@@ -18,10 +18,12 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WikiIndexRouteImport } from './routes/wiki/index'
 import { Route as NearIndexRouteImport } from './routes/near/index'
+import { Route as GuidesIndexRouteImport } from './routes/guides/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as WikiAllRouteImport } from './routes/wiki/all'
 import { Route as WikiSlugRouteImport } from './routes/wiki/$slug'
 import { Route as NearSlugRouteImport } from './routes/near/$slug'
+import { Route as GuidesSlugRouteImport } from './routes/guides/$slug'
 import { Route as ApiPointsRouteImport } from './routes/api/points'
 import { Route as AdminToolsRouteImport } from './routes/admin/tools'
 import { Route as AdminReviewsRouteImport } from './routes/admin/reviews'
@@ -81,6 +83,11 @@ const NearIndexRoute = NearIndexRouteImport.update({
   path: '/near/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GuidesIndexRoute = GuidesIndexRouteImport.update({
+  id: '/guides/',
+  path: '/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -99,6 +106,11 @@ const WikiSlugRoute = WikiSlugRouteImport.update({
 const NearSlugRoute = NearSlugRouteImport.update({
   id: '/near/$slug',
   path: '/near/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesSlugRoute = GuidesSlugRouteImport.update({
+  id: '/guides/$slug',
+  path: '/guides/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPointsRoute = ApiPointsRouteImport.update({
@@ -182,10 +194,12 @@ export interface FileRoutesByFullPath {
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/tools': typeof AdminToolsRoute
   '/api/points': typeof ApiPointsRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/near/$slug': typeof NearSlugRoute
   '/wiki/$slug': typeof WikiSlugRouteWithChildren
   '/wiki/all': typeof WikiAllRoute
   '/admin/': typeof AdminIndexRoute
+  '/guides/': typeof GuidesIndexRoute
   '/near/': typeof NearIndexRoute
   '/wiki/': typeof WikiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -209,9 +223,11 @@ export interface FileRoutesByTo {
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/tools': typeof AdminToolsRoute
   '/api/points': typeof ApiPointsRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/near/$slug': typeof NearSlugRoute
   '/wiki/all': typeof WikiAllRoute
   '/admin': typeof AdminIndexRoute
+  '/guides': typeof GuidesIndexRoute
   '/near': typeof NearIndexRoute
   '/wiki': typeof WikiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -237,10 +253,12 @@ export interface FileRoutesById {
   '/admin/reviews': typeof AdminReviewsRoute
   '/admin/tools': typeof AdminToolsRoute
   '/api/points': typeof ApiPointsRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/near/$slug': typeof NearSlugRoute
   '/wiki/$slug': typeof WikiSlugRouteWithChildren
   '/wiki/all': typeof WikiAllRoute
   '/admin/': typeof AdminIndexRoute
+  '/guides/': typeof GuidesIndexRoute
   '/near/': typeof NearIndexRoute
   '/wiki/': typeof WikiIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -267,10 +285,12 @@ export interface FileRouteTypes {
     | '/admin/reviews'
     | '/admin/tools'
     | '/api/points'
+    | '/guides/$slug'
     | '/near/$slug'
     | '/wiki/$slug'
     | '/wiki/all'
     | '/admin/'
+    | '/guides/'
     | '/near/'
     | '/wiki/'
     | '/api/auth/$'
@@ -294,9 +314,11 @@ export interface FileRouteTypes {
     | '/admin/reviews'
     | '/admin/tools'
     | '/api/points'
+    | '/guides/$slug'
     | '/near/$slug'
     | '/wiki/all'
     | '/admin'
+    | '/guides'
     | '/near'
     | '/wiki'
     | '/api/auth/$'
@@ -321,10 +343,12 @@ export interface FileRouteTypes {
     | '/admin/reviews'
     | '/admin/tools'
     | '/api/points'
+    | '/guides/$slug'
     | '/near/$slug'
     | '/wiki/$slug'
     | '/wiki/all'
     | '/admin/'
+    | '/guides/'
     | '/near/'
     | '/wiki/'
     | '/api/auth/$'
@@ -346,9 +370,11 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   TestDesignsRoute: typeof TestDesignsRoute
   ApiPointsRoute: typeof ApiPointsRoute
+  GuidesSlugRoute: typeof GuidesSlugRoute
   NearSlugRoute: typeof NearSlugRoute
   WikiSlugRoute: typeof WikiSlugRouteWithChildren
   WikiAllRoute: typeof WikiAllRoute
+  GuidesIndexRoute: typeof GuidesIndexRoute
   NearIndexRoute: typeof NearIndexRoute
   WikiIndexRoute: typeof WikiIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -422,6 +448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NearIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guides/': {
+      id: '/guides/'
+      path: '/guides'
+      fullPath: '/guides/'
+      preLoaderRoute: typeof GuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/': {
       id: '/admin/'
       path: '/'
@@ -448,6 +481,13 @@ declare module '@tanstack/react-router' {
       path: '/near/$slug'
       fullPath: '/near/$slug'
       preLoaderRoute: typeof NearSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides/$slug': {
+      id: '/guides/$slug'
+      path: '/guides/$slug'
+      fullPath: '/guides/$slug'
+      preLoaderRoute: typeof GuidesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/points': {
@@ -589,9 +629,11 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   TestDesignsRoute: TestDesignsRoute,
   ApiPointsRoute: ApiPointsRoute,
+  GuidesSlugRoute: GuidesSlugRoute,
   NearSlugRoute: NearSlugRoute,
   WikiSlugRoute: WikiSlugRouteWithChildren,
   WikiAllRoute: WikiAllRoute,
+  GuidesIndexRoute: GuidesIndexRoute,
   NearIndexRoute: NearIndexRoute,
   WikiIndexRoute: WikiIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

@@ -1,3 +1,4 @@
+import { EDITORIAL_GUIDES, GUIDE_INDEX_LASTMOD, guidePath } from '@/lib/editorial-guides'
 import { PARKING_REGIONS } from '@/lib/parking-regions'
 import { PARKING_VISIT_CHECKS } from '@/lib/parking-visit-checks'
 import { parkingPath } from '@/lib/slug'
@@ -13,16 +14,22 @@ const HUB_LASTMOD = '2026-12-09'
 
 type Entry = { path: string; lastmod: string }
 
-// 정적 목록: 홈, 탐색 목록, 지역 허브. D1 조회가 필요 없다.
+// 정적 목록: 홈, 탐색 목록, 가이드 목록, 지역 허브. D1 조회가 필요 없다.
 const hubs: Entry[] = [
   { path: '/', lastmod: HUB_LASTMOD },
   { path: '/wiki/all', lastmod: HUB_LASTMOD },
   { path: '/near', lastmod: HUB_LASTMOD },
+  { path: '/guides', lastmod: GUIDE_INDEX_LASTMOD },
   ...PARKING_REGIONS.map(({ label }) => ({
     path: `/wiki/region/${encodeURIComponent(label)}`,
     lastmod: HUB_LASTMOD,
   })),
 ]
+
+const guides: Entry[] = EDITORIAL_GUIDES.map((guide) => ({
+  path: guidePath(guide.slug),
+  lastmod: guide.updatedAt,
+}))
 
 // 홈에 직접 연결한 두 목록. lastmod는 안내 본문이 바뀐 날이다.
 const lots: Entry[] = [...VERIFIED_PARKING_GUIDES, ...PARKING_VISIT_CHECKS].map((lot) => ({
@@ -62,7 +69,7 @@ export async function handleSitemap(
 ): Promise<Response> {
   if (LEGACY.test(pathname)) return Response.redirect(`${SITE}/sitemap-pages.xml`, 301)
   if (!SERVED.has(pathname)) return new Response(null, { status: 404 })
-  const xml = toXml([...hubs, ...(await destinationEntries(db)), ...lots])
+  const xml = toXml([...hubs, ...guides, ...(await destinationEntries(db)), ...lots])
   return new Response(method === 'HEAD' ? null : xml, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',

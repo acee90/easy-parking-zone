@@ -172,6 +172,8 @@ describe('표본 선택과 추정', () => {
     expect(classify(`${site}/`)).toBe('hub')
     expect(classify(`${site}/wiki/all`)).toBe('hub')
     expect(classify(`${site}/near`)).toBe('hub')
+    expect(classify(`${site}/guides`)).toBe('hub')
+    expect(classify(`${site}/guides/seongsu-station`)).toBe('guide')
     expect(classify(`${site}/wiki/region/${encodeURIComponent('서울')}`)).toBe('hub')
     expect(classify(`${site}/near/${encodeURI('강남역')}`)).toBe('destination')
     expect(classify(`${site}/wiki/${encodeURIComponent('성수-주차장-KA-1')}`)).toBe('lot')
