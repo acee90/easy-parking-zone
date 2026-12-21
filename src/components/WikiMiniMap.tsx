@@ -26,6 +26,7 @@ interface WikiMiniMapProps {
   lat: number
   lng: number
   name: string
+  previewImageUrl?: string
 }
 
 interface PanoramaPov {
@@ -380,7 +381,7 @@ function RoadviewPanel({
   )
 }
 
-export function WikiMiniMap({ lat, lng, name }: WikiMiniMapProps) {
+export function WikiMiniMap({ lat, lng, name, previewImageUrl }: WikiMiniMapProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('map')
   const [mapError, setMapError] = useState(false)
   const [sdkReady, setSdkReady] = useState(false)
@@ -456,6 +457,16 @@ export function WikiMiniMap({ lat, lng, name }: WikiMiniMapProps) {
                   <MiniMapInner key={`${lat}:${lng}`} lat={lat} lng={lng} name={name} />
                 </MapDiv>
               </NavermapsProvider>
+            ) : previewImageUrl ? (
+              <img
+                src={previewImageUrl}
+                alt={`${name} 위치 및 주변 주차장 요약`}
+                width={1200}
+                height={630}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
             ) : (
               <MediaLoadingState label="지도를 불러오는 중입니다" />
             )}

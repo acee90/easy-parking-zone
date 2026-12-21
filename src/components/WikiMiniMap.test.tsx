@@ -285,4 +285,17 @@ describe('WikiMiniMap', () => {
     expect(panoramaInstances[0]?.setPanoId).not.toHaveBeenCalled()
     expect(screen.queryByText('로드뷰를 불러오지 못했습니다')).toBeNull()
   })
+
+  it('previewImageUrl을 넘기면 SDK 로드 전 img 프리뷰를 렌더링한다', () => {
+    render(
+      <WikiMiniMap
+        lat={37.544}
+        lng={127.056}
+        name="성수역"
+        previewImageUrl="/api/og/near/D-0152.png"
+      />,
+    )
+    const img = screen.getByRole('img', { name: '성수역 위치 및 주변 주차장 요약' })
+    expect(img.getAttribute('src')).toBe('/api/og/near/D-0152.png')
+  })
 })

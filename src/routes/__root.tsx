@@ -137,7 +137,13 @@ function RootComponent() {
   const matches = useMatches()
   const lastMatch = matches[matches.length - 1]
   const path = lastMatch?.fullPath ?? '/'
-  const active = path.startsWith('/near') ? 'near' : path.startsWith('/wiki') ? 'wiki' : 'home'
+  const active = path.startsWith('/near')
+    ? 'near'
+    : path.startsWith('/guides')
+      ? 'guides'
+      : path.startsWith('/wiki')
+        ? 'wiki'
+        : 'home'
   const isAdmin = path.startsWith('/admin')
   return (
     <>

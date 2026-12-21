@@ -1,11 +1,12 @@
+import { EDITORIAL_GUIDES, GUIDE_INDEX_LASTMOD, guidePath } from '@/lib/editorial-guides'
 import { PARKING_REGIONS } from '@/lib/parking-regions'
 import { PARKING_VISIT_CHECKS } from '@/lib/parking-visit-checks'
 import { parkingPath } from '@/lib/slug'
 import { VERIFIED_PARKING_GUIDES } from '@/lib/verified-parking-guides'
 
 const SITE = 'https://easy-parking.xyz'
-// /sitemap-pages.xml은 같은 내용을 다른 주소로 내보낸다. Search Console이 /sitemap.xml에
-// 남긴 "가져올 수 없음" 기록을 피해 새 항목으로 제출하기 위한 별칭이다. robots.txt에는 올리지 않는다.
+// Search Console에서 /sitemap.xml이 대기(isPending) 상태로 묶여 /sitemap-pages.xml을 기본 사이트맵으로
+// 알린다(robots.txt 및 구형 301 대상). /sitemap.xml도 호환성을 위해 같은 본문을 응답한다.
 const SERVED = new Set(['/sitemap.xml', '/sitemap-pages.xml'])
 const LEGACY = /^\/sitemap-(?:index|parking|priority|static|near|test|[0-4])\.xml$/
 // 홈, 목록, 지역 허브는 확인된 변경일이다. 사이트맵 제출일이나 빌드일로 올리지 않는다.
@@ -13,16 +14,22 @@ const HUB_LASTMOD = '2026-12-09'
 
 type Entry = { path: string; lastmod: string }
 
-// 정적 목록: 홈, 탐색 목록, 지역 허브. D1 조회가 필요 없다.
+// 정적 목록: 홈, 탐색 목록, 가이드 목록, 지역 허브. D1 조회가 필요 없다.
 const hubs: Entry[] = [
   { path: '/', lastmod: HUB_LASTMOD },
   { path: '/wiki/all', lastmod: HUB_LASTMOD },
   { path: '/near', lastmod: HUB_LASTMOD },
+  { path: '/guides', lastmod: GUIDE_INDEX_LASTMOD },
   ...PARKING_REGIONS.map(({ label }) => ({
     path: `/wiki/region/${encodeURIComponent(label)}`,
     lastmod: HUB_LASTMOD,
   })),
 ]
+
+const guides: Entry[] = EDITORIAL_GUIDES.map((guide) => ({
+  path: guidePath(guide.slug),
+  lastmod: guide.updatedAt,
+}))
 
 // 홈에 직접 연결한 두 목록. lastmod는 안내 본문이 바뀐 날이다.
 const lots: Entry[] = [...VERIFIED_PARKING_GUIDES, ...PARKING_VISIT_CHECKS].map((lot) => ({
@@ -60,9 +67,9 @@ export async function handleSitemap(
   method: string,
   db?: D1Database,
 ): Promise<Response> {
-  if (LEGACY.test(pathname)) return Response.redirect(`${SITE}/sitemap.xml`, 301)
+  if (LEGACY.test(pathname)) return Response.redirect(`${SITE}/sitemap-pages.xml`, 301)
   if (!SERVED.has(pathname)) return new Response(null, { status: 404 })
-  const xml = toXml([...hubs, ...(await destinationEntries(db)), ...lots])
+  const xml = toXml([...hubs, ...guides, ...(await destinationEntries(db)), ...lots])
   return new Response(method === 'HEAD' ? null : xml, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',

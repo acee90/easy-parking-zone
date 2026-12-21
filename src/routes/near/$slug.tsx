@@ -13,6 +13,8 @@ import {
   buildDestinationTitle,
   getDestinationCanonicalUrl,
 } from '@/lib/destination-jsonld'
+import { getEditorialGuideByDestinationId } from '@/lib/editorial-guides'
+import { destinationOgImagePath, getDestinationOgImageUrl } from '@/lib/og-image'
 import { isAllDayFree } from '@/lib/parking-fee'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { parseDestinationIdFromSlug } from '@/lib/slug'
@@ -62,6 +64,8 @@ export const Route = createFileRoute('/near/$slug')({
     const title = buildDestinationTitle(dest, easyCount)
     const desc = buildDestinationDescription(dest, lots)
     const canonicalUrl = getDestinationCanonicalUrl(dest)
+    const ogImageUrl = getDestinationOgImageUrl(dest.id)
+    const ogImageAlt = `${dest.name} 근처 주차장 분포 및 요금 요약`
     return {
       meta: [
         { title },
@@ -74,6 +78,14 @@ export const Route = createFileRoute('/near/$slug')({
         { property: 'og:description', content: desc },
         { property: 'og:type', content: 'article' },
         { property: 'og:url', content: canonicalUrl },
+        { property: 'og:image', content: ogImageUrl },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: ogImageAlt },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: title },
+        { name: 'twitter:description', content: desc },
+        { name: 'twitter:image', content: ogImageUrl },
       ],
     }
   },
@@ -95,6 +107,7 @@ function DestinationPage() {
   const listed = new Set(lots.map(({ lot }) => lot.id))
   const regionGuides = curated.filter((g) => g.region === region?.label && !listed.has(g.id))
   const easiest = pickEasiest(lots)
+  const guide = getEditorialGuideByDestinationId(dest.id)
   const faq = buildDestinationFaq(dest, lots, easiest[0])
   const canonicalUrl = getDestinationCanonicalUrl(dest)
   const { place, list } = buildDestinationJsonLd(dest, lots)
@@ -123,6 +136,23 @@ function DestinationPage() {
       <div className="mx-auto max-w-[900px] px-4 py-5 text-[15px] leading-[1.65] md:px-5 md:py-6">
         <div className="flex flex-col divide-y divide-zinc-100 rounded-[10px] bg-white [&>*]:px-4 [&>*]:py-5 md:[&>*]:px-6">
           <DestinationHero dest={dest} lots={lots} easyCount={easiest.length} />
+          {guide && (
+            <section className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-block rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-ink">
+                  주차 가이드
+                </span>
+                <Link
+                  to="/guides/$slug"
+                  params={{ slug: guide.slug }}
+                  className="text-[15.5px] font-bold text-primary hover:underline"
+                >
+                  {guide.title} →
+                </Link>
+              </div>
+              <p className="m-0 text-sm leading-[1.6] text-ink-2">{guide.metaDescription}</p>
+            </section>
+          )}
           <EasiestPicks picks={easiest} />
           <DestinationLotList lots={lots} />
           <SectionShell
@@ -133,7 +163,12 @@ function DestinationPage() {
                 : undefined
             }
           >
-            <WikiMiniMap lat={dest.lat} lng={dest.lng} name={dest.name} />
+            <WikiMiniMap
+              lat={dest.lat}
+              lng={dest.lng}
+              name={dest.name}
+              previewImageUrl={destinationOgImagePath(dest.id)}
+            />
             {region && (
               <div className="mt-3">
                 <Link

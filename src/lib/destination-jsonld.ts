@@ -5,6 +5,7 @@
  * AggregateRating 은 내보내지 않는다 — 목적지에 대한 평점을 우리는 갖고 있지 않다.
  */
 import type { Destination, DestinationLot } from '@/types/parking'
+import { getDestinationOgImageUrl } from './og-image'
 import { getParkingCanonicalUrl } from './parking-jsonld'
 
 const SITE_URL = 'https://easy-parking.xyz'
@@ -14,14 +15,14 @@ export function getDestinationCanonicalUrl(dest: Pick<Destination, 'slug'>): str
 }
 
 /**
- * <title>. 검색어 "○○ 근처 주차장" 과 같은 형태로 시작하고, 값이 있는 숫자만 붙인다.
- * "석촌역 근처 주차장 11곳 · 무료 7곳 · 초보 추천 2곳 | 쉬운주차장"
+ * <title>. 검색어 "○○ 근처 주차장" 으로 시작해 요금 비교·무료·초보 추천·연도를 붙인다.
+ * "석촌역 근처 주차장 11곳 요금 비교 · 무료 7곳 · 초보 추천 2곳 (2026) | 쉬운주차장"
  */
 export function buildDestinationTitle(dest: Destination, easyCount: number): string {
-  const parts = [`${dest.name} 근처 주차장 ${dest.lotCount}곳`]
+  const parts = [`${dest.name} 근처 주차장 ${dest.lotCount}곳 요금 비교`]
   if (dest.freeCount > 0) parts.push(`무료 ${dest.freeCount}곳`)
   if (easyCount > 0) parts.push(`초보 추천 ${easyCount}곳`)
-  return `${parts.join(' · ')} | 쉬운주차장`
+  return `${parts.join(' · ')} (2026) | 쉬운주차장`
 }
 
 export function buildDestinationDescription(dest: Destination, lots: DestinationLot[]): string {
@@ -40,6 +41,7 @@ export function buildDestinationJsonLd(dest: Destination, lots: DestinationLot[]
     '@id': `${url}#place`,
     name: dest.name,
     url,
+    image: getDestinationOgImageUrl(dest.id),
     geo: { '@type': 'GeoCoordinates', latitude: dest.lat, longitude: dest.lng },
     ...(dest.address ? { address: dest.address } : {}),
   }

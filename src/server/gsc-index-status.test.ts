@@ -116,6 +116,30 @@ describe('Search Console 색인 상태 스크립트', () => {
         },
       },
     )
+    expect(empty.referringUrls).toEqual([])
+  })
+
+  it('toResult는 진단 필드(fetch, canonical, sitemap, referringUrls)를 보존한다', () => {
+    const detailed = toResult('https://e/detail', {
+      inspectionResult: {
+        indexStatusResult: {
+          verdict: 'NEUTRAL',
+          coverageState: 'Crawled - currently not indexed',
+          pageFetchState: 'SUCCESSFUL',
+          userCanonical: 'https://e/detail',
+          googleCanonical: 'https://e/other',
+          sitemap: ['https://e/sitemap-pages.xml'],
+          referringUrls: ['https://velog.io/post'],
+        },
+      },
+    })
+    expect(detailed).toMatchObject({
+      pageFetchState: 'SUCCESSFUL',
+      userCanonical: 'https://e/detail',
+      googleCanonical: 'https://e/other',
+      sitemap: ['https://e/sitemap-pages.xml'],
+      referringUrls: ['https://velog.io/post'],
+    })
   })
 
   it('runPool은 동시 실행 수를 지키고 입력 순서대로 결과를 돌려준다', async () => {
@@ -148,6 +172,8 @@ describe('표본 선택과 추정', () => {
     expect(classify(`${site}/`)).toBe('hub')
     expect(classify(`${site}/wiki/all`)).toBe('hub')
     expect(classify(`${site}/near`)).toBe('hub')
+    expect(classify(`${site}/guides`)).toBe('hub')
+    expect(classify(`${site}/guides/seongsu-station`)).toBe('guide')
     expect(classify(`${site}/wiki/region/${encodeURIComponent('서울')}`)).toBe('hub')
     expect(classify(`${site}/near/${encodeURI('강남역')}`)).toBe('destination')
     expect(classify(`${site}/wiki/${encodeURIComponent('성수-주차장-KA-1')}`)).toBe('lot')

@@ -34,4 +34,14 @@ describe('pickEasiest', () => {
   it('실제 신호가 하나도 없으면 빈 배열 → 섹션 미렌더', () => {
     expect(pickEasiest([dl('a', 4.5, 'structural')])).toEqual([])
   })
+  it('신뢰할 수 있는 점수라도 3.3점 미만이면 초보 추천에서 제외한다', () => {
+    const picks = pickEasiest([
+      dl('bad1', 1.6, 'confirmed'),
+      dl('bad2', 1.9, 'estimated'),
+      dl('borderLow', 3.2, 'confirmed'),
+      dl('borderPass', 3.3, 'confirmed'),
+      dl('good', 4.1, 'estimated'),
+    ])
+    expect(picks.map((p) => p.lot.id)).toEqual(['good', 'borderPass'])
+  })
 })

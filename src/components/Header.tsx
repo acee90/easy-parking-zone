@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, Compass, LogIn, LogOut, MapPin } from 'lucide-react'
+import { BookOpen, ChevronDown, Compass, LogIn, LogOut, MapPin } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { SearchBar } from '@/components/SearchBar'
 import { authClient } from '@/lib/auth-client'
@@ -10,7 +10,7 @@ interface SiteStats {
 }
 
 interface HeaderProps {
-  active?: 'home' | 'near' | 'wiki'
+  active?: 'home' | 'near' | 'guides' | 'wiki'
   showSearch?: boolean
   siteStats?: SiteStats
 }
@@ -137,6 +137,10 @@ export function Header({ active = 'home', showSearch, siteStats }: HeaderProps) 
           <Link to="/near" className={active === 'near' ? navActive : navInactive}>
             <MapPin className="size-3.5" />
             목적지별
+          </Link>
+          <Link to="/guides" className={active === 'guides' ? navActive : navInactive}>
+            <BookOpen className="size-3.5" />
+            가이드
           </Link>
           <Link to="/wiki" className={active === 'wiki' ? navActive : navInactive}>
             <Compass className="size-3.5" />

@@ -1,7 +1,8 @@
 import { createFileRoute, Link, notFound, Outlet, redirect } from '@tanstack/react-router'
 import { DEFAULT_FIELD_SOURCES, stripUnverifiedEdits } from '@/lib/lot-field-groups'
+import { getParkingOgImageUrl } from '@/lib/og-image'
 import { formatPricing } from '@/lib/parking-display'
-import { getParkingCanonicalUrl } from '@/lib/parking-jsonld'
+import { buildParkingDetailTitle, getParkingCanonicalUrl } from '@/lib/parking-jsonld'
 import { getParkingVisitCheck } from '@/lib/parking-visit-checks'
 import { shouldIndexParkingDetail } from '@/lib/seo-indexing'
 import { makeParkingSlug, parseIdFromSlug } from '@/lib/slug'
@@ -80,13 +81,11 @@ export const Route = createFileRoute('/wiki/$slug')({
       ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
       : 'noindex, follow, max-image-preview:large'
     const canonicalUrl = getParkingCanonicalUrl(lot)
+    const ogImageUrl = getParkingOgImageUrl(lot.id)
+    const ogImageAlt = `${lot.name} 위치·요금·운영시간 요약`
     const guide = getVerifiedParkingGuide(lot.id)
     const visitCheck = getParkingVisitCheck(lot.id)
-    const title = guide
-      ? `${lot.name} 요금과 이용 안내 | 쉬운주차장`
-      : visitCheck
-        ? `${lot.name} · ${visitCheck.topic} 및 주차 요금 | 쉬운주차장`
-        : `${lot.name} - 주차 난이도/요금/정보 | 쉬운주차장`
+    const title = buildParkingDetailTitle(lot, { guide, visitCheck })
     // 요금 표기는 `formatPricing` 하나만 쓴다. 여기서 문자열을 따로 만들던 탓에
     // 요금표가 없는 곳(2026-09-04 실측 1,807곳)에 **"기본 0분 0원"** 이 나갔다.
     // 공짜처럼 읽히는 문구가 검색 결과 설명에 그대로 노출됐고, 화면은 같은 곳을
@@ -126,6 +125,14 @@ export const Route = createFileRoute('/wiki/$slug')({
         { property: 'og:description', content: desc },
         { property: 'og:type', content: 'article' },
         { property: 'og:url', content: canonicalUrl },
+        { property: 'og:image', content: ogImageUrl },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: ogImageAlt },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: title },
+        { name: 'twitter:description', content: desc },
+        { name: 'twitter:image', content: ogImageUrl },
       ],
     }
   },

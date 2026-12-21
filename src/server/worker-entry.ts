@@ -1,10 +1,20 @@
 import { createStartHandler, defaultRenderHandler } from '@tanstack/react-start/server'
 import { NodeHtmlMarkdown } from 'node-html-markdown'
+import { CF_ACCOUNT_ID, CF_DATABASE_ID } from '@/db'
+import { createD1Binding } from '@/db/d1-proxy'
 import { redirectLegacyMap } from './legacy-map'
 import { processScoreRecomputeMessages, type ScoreRecomputeMessage } from './queues/score-recompute'
 
 interface Env {
   DB: D1Database
+  D1_PROXY_TOKEN?: string
+}
+
+function resolveD1(env: Env): D1Database {
+  if (env.D1_PROXY_TOKEN) {
+    return createD1Binding(env.D1_PROXY_TOKEN, CF_ACCOUNT_ID, CF_DATABASE_ID)
+  }
+  return env.DB
 }
 
 const startHandler = createStartHandler(defaultRenderHandler)
@@ -218,6 +228,11 @@ export default {
     if (url.pathname.match(/^\/sitemap(-\w+)?\.xml$/) || url.pathname.startsWith('/sitemap/')) {
       const { handleSitemap } = await import('./sitemap-handler')
       return handleSitemap(url.pathname, request.method, env.DB)
+    }
+
+    if (url.pathname.startsWith('/api/og/')) {
+      const { handleOgImage } = await import('./og-handler')
+      return handleOgImage(url.pathname, request.method, resolveD1(env), _ctx)
     }
 
     if (url.pathname === '/.well-known/api-catalog') {

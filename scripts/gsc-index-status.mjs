@@ -67,6 +67,7 @@ export function toResult(url, body) {
     googleCanonical: s.googleCanonical ?? null,
     userCanonical: s.userCanonical ?? null,
     sitemap: s.sitemap ?? null,
+    referringUrls: Array.isArray(s.referringUrls) ? s.referringUrls : [],
   }
 }
 
@@ -184,11 +185,12 @@ export async function runPool(items, concurrency, worker, onDone = () => {}) {
   return results
 }
 
-// 사이트 구조에 맞춘 유형이다. 허브: 홈, 목록, 지역. 목적지: /near/…, 주차장 상세: /wiki/…
+// 사이트 구조에 맞춘 유형이다. 허브: 홈, 목록, 가이드 목록, 지역. 가이드: /guides/…, 목적지: /near/…, 주차장 상세: /wiki/…
 export function classify(url) {
   const path = urlKey(url).replace(/^https?:\/\/[^/]+/, '') || '/'
-  if (path === '/' || path === '/wiki/all' || path === '/near') return 'hub'
+  if (path === '/' || path === '/wiki/all' || path === '/near' || path === '/guides') return 'hub'
   if (path.startsWith('/wiki/region/')) return 'hub'
+  if (path.startsWith('/guides/')) return 'guide'
   if (path.startsWith('/near/')) return 'destination'
   if (path.startsWith('/wiki/')) return 'lot'
   return 'other'

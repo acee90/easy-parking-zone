@@ -46,6 +46,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/guides" className="transition-colors hover:text-white hover:underline">
+                  주차 가이드
+                </Link>
+              </li>
+              <li>
                 <Link to="/wiki" className="transition-colors hover:text-white hover:underline">
                   주차장 둘러보기
                 </Link>
