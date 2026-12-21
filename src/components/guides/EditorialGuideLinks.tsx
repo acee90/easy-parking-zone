@@ -3,37 +3,21 @@ import { ArrowRight } from 'lucide-react'
 import { GuideRow } from '@/components/guides/GuideRow'
 import { EDITORIAL_GUIDES } from '@/lib/editorial-guides'
 
-const FEATURED_SLUGS = [
-  'seongsu-station',
-  'gangnam-station',
-  'hongdae-station',
-  'yeouido-station',
-  'pangyo-station',
-  'daejeon-station',
-]
+// 홈에서는 많이 찾는 4곳만 보여 주고 나머지는 /guides 한 곳으로 보낸다 (같은 목록을 두 번 보여 주지 않는다)
+const FEATURED_SLUGS = ['seongsu-station', 'gangnam-station', 'hongdae-station', 'yeouido-station']
 
 export function EditorialGuideLinks() {
   const featured = FEATURED_SLUGS.map((slug) =>
     EDITORIAL_GUIDES.find((g) => g.slug === slug),
   ).filter((g): g is (typeof EDITORIAL_GUIDES)[number] => Boolean(g))
-  const rest = EDITORIAL_GUIDES.filter((g) => !FEATURED_SLUGS.includes(g.slug))
 
   return (
     <section aria-labelledby="editorial-guides-title" className="rounded-[10px] bg-white px-5 py-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="editorial-guides-title" className="text-xl font-bold text-ink">
-          핵심 목적지 주차 가이드
-        </h2>
-        <Link
-          to="/guides"
-          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline"
-        >
-          전체 {EDITORIAL_GUIDES.length}편 보기
-          <ArrowRight className="size-4" />
-        </Link>
-      </div>
+      <h2 id="editorial-guides-title" className="text-xl font-bold text-ink">
+        핵심 목적지 주차 가이드
+      </h2>
       <p className="mt-2 text-sm leading-6 text-ink-2">
-        주요 역과 상권별로 1·2·4시간 예상 요금, 공식 확인 할인 조건, 진입 주의사항을 정리했습니다.
+        자주 찾는 역·상권의 주차장을 상황별로 골라 요금과 진입 주의사항을 정리했습니다.
       </p>
 
       <ul className="m-0 mt-1 list-none divide-y divide-zinc-100 p-0">
@@ -42,23 +26,13 @@ export function EditorialGuideLinks() {
         ))}
       </ul>
 
-      {rest.length > 0 && (
-        <nav aria-label="추가 주차 가이드" className="mt-4 border-t border-zinc-100 pt-4">
-          <ul className="flex flex-wrap gap-x-5 gap-y-2">
-            {rest.map((guide) => (
-              <li key={guide.slug}>
-                <Link
-                  to="/guides/$slug"
-                  params={{ slug: guide.slug }}
-                  className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
-                >
-                  {guide.destinationName} 주차 가이드
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
+      <Link
+        to="/guides"
+        className="mt-3 flex min-h-12 items-center justify-center gap-1.5 rounded-[10px] bg-primary px-4 text-[15px] font-bold text-white transition-opacity hover:opacity-90"
+      >
+        가이드 {EDITORIAL_GUIDES.length}편 전체 보기
+        <ArrowRight aria-hidden="true" className="size-4" />
+      </Link>
     </section>
   )
 }

@@ -32,6 +32,16 @@ describe('에디토리얼 주차 가이드 데이터', () => {
       expect(guide.summary.length, guide.slug).toBeLessThanOrEqual(60)
       expect(guide.beginnerNote.length, guide.slug).toBeGreaterThan(10)
       expect(guide.topic).not.toMatch(/\(\d{4}\)/)
+      // 금액은 출처 라벨이 붙는 keyFact 한 곳에만 둔다 (요약 문장에 출처 없는 숫자 금지)
+      expect(guide.summary, guide.slug).not.toMatch(/\d[\d,]*\s*원/)
+      expect(
+        guide.picks.map((pick) => pick.lotId),
+        guide.slug,
+      ).toContain(guide.keyFact.lotId)
+      // 목록 문구는 초보 기준의 쉬운 말로 쓴다
+      for (const text of [guide.topic, guide.summary, guide.beginnerNote, guide.keyFact.text]) {
+        expect(text, guide.slug).not.toMatch(/노상|노외|일 최대|회차/)
+      }
     }
   })
 

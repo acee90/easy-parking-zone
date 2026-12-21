@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowUp, ChevronRight, Search } from 'lucide-react'
-import { useId, useState } from 'react'
+import { ArrowUp, ArrowUpRight, ChevronRight, Search } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { formatKoreanDate, GuideRow } from '@/components/guides/GuideRow'
 import {
   EDITORIAL_GUIDES,
@@ -9,6 +9,8 @@ import {
   GUIDE_INDEX_LASTMOD,
 } from '@/lib/editorial-guides'
 import { buildGuideIndexJsonLd } from '@/lib/guide-jsonld'
+import { searchDestinations } from '@/server/destinations'
+import type { DestinationSummary } from '@/types/parking'
 
 const CANONICAL = 'https://easy-parking.xyz/guides'
 const TITLE = '핵심 목적지 주차 가이드 (2026) | 쉬운주차장'
@@ -22,19 +24,81 @@ function normalize(text: string): string {
   return text.replace(/\s+/g, '').toLowerCase()
 }
 
-/** 목적지명·주제·요약·초보 참고·추천 주차장 이름에서 찾는다. '성수'만 쳐도 '성수역'이 걸린다 */
-function matchesQuery(guide: EditorialGuide, query: string): boolean {
+/**
+ * '성수동'·'잠실역 주차장'처럼 쳐도 걸리도록 꼬리말을 뗀 형태도 함께 찾는다.
+ * 두 글자 미만이 되면 떼지 않는다 ('역' 한 글자만 남는 경우 방지).
+ */
+function queryVariants(query: string): string[] {
   const q = normalize(query)
-  if (!q) return true
-  return [
+  if (!q) return []
+  const stripped = q.replace(/(주차장|역|동|점)+$/, '')
+  return stripped.length >= 2 && stripped !== q ? [q, stripped] : [q]
+}
+
+/** 목적지명·주제·요약·초보 참고·핵심 사실·추천 주차장 이름에서 찾는다 */
+function matchesQuery(guide: EditorialGuide, query: string): boolean {
+  const variants = queryVariants(query)
+  if (variants.length === 0) return true
+  const haystack = [
     guide.destinationName,
     guide.topic,
     guide.region,
     guide.title,
     guide.summary,
     guide.beginnerNote,
+    guide.keyFact.text,
     ...guide.picks.map((pick) => pick.lotName),
-  ].some((t) => normalize(t).includes(q))
+  ].map(normalize)
+  return variants.some((q) => haystack.some((t) => t.includes(q)))
+}
+
+type DestinationLookup = { query: string; results: DestinationSummary[] } | null
+
+/**
+ * 가이드가 없을 때 같은 검색어로 전국 목적지(헤더 검색과 같은 서버 함수)를 찾는다.
+ * 검색창을 하나로 유지하려는 것 — 페이지 검색에서 0건이면 헤더 검색을 다시 쓰게 만들지 않는다.
+ */
+function useDestinationFallback(query: string, enabled: boolean): DestinationLookup {
+  const [lookup, setLookup] = useState<DestinationLookup>(null)
+  useEffect(() => {
+    if (!enabled || query.length < 2) return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      searchDestinations({ data: { query } })
+        .catch(() => [] as DestinationSummary[])
+        .then((results) => {
+          if (!cancelled) setLookup({ query, results })
+        })
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [query, enabled])
+  return enabled && lookup?.query === query ? lookup : null
+}
+
+/** 스크롤에 따라 지금 보고 있는 묶음 id. 탭에 현재 위치를 표시한다 */
+function useActiveSection(ids: string[]): string | null {
+  const [active, setActive] = useState<string | null>(null)
+  const key = ids.join(',')
+  useEffect(() => {
+    const sections = key
+      .split(',')
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el))
+    if (sections.length === 0) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting)
+        if (visible.length > 0) setActive(visible[0].target.id)
+      },
+      { rootMargin: '-56px 0px -60% 0px' },
+    )
+    for (const el of sections) observer.observe(el)
+    return () => observer.disconnect()
+  }, [key])
+  return active
 }
 
 export const Route = createFileRoute('/guides/')({
@@ -79,6 +143,7 @@ function GuidesIndexPage() {
   const jsonLd = buildGuideIndexJsonLd(EDITORIAL_GUIDES)
   const [query, setQuery] = useState('')
   const inputId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
   const trimmed = query.trim()
 
   const groups = GUIDE_AREAS.map((area, index) => ({
@@ -89,6 +154,26 @@ function GuidesIndexPage() {
     ),
   })).filter((g) => g.guides.length > 0)
   const matchCount = groups.reduce((sum, g) => sum + g.guides.length, 0)
+  const noGuide = trimmed.length > 0 && matchCount === 0
+  const destinations = useDestinationFallback(trimmed, noGuide)
+  const activeId = useActiveSection(groups.map((g) => g.id))
+  const showTabs = !trimmed && groups.length > 1
+
+  let status = ''
+  if (trimmed && matchCount > 0) status = `‘${trimmed}’ 가이드 ${matchCount}편`
+  else if (noGuide && trimmed.length < 2) status = '두 글자 이상 입력하세요.'
+  else if (noGuide && !destinations)
+    status = `‘${trimmed}’ 가이드는 아직 없습니다. 목적지를 찾는 중…`
+  else if (noGuide && destinations && destinations.results.length > 0)
+    status = `‘${trimmed}’ 가이드는 아직 없습니다. 대신 주변 주차장을 비교한 목적지 ${destinations.results.length}곳이 있습니다.`
+  else if (noGuide) status = `‘${trimmed}’ 가이드와 목적지를 찾지 못했습니다.`
+
+  // 휴대폰에서는 키보드가 화면 아래 절반을 가린다. 검색창을 위로 올려 결과 상태가 보이게 한다
+  const liftInput = () => {
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      inputRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }
+  }
 
   return (
     <main className="min-h-screen bg-zinc-100 px-4 py-6 md:py-10">
@@ -100,7 +185,8 @@ function GuidesIndexPage() {
       />
       <div
         id="guides-top"
-        className="mx-auto max-w-[900px] rounded-[10px] bg-white break-keep [overflow-wrap:anywhere]"
+        tabIndex={-1}
+        className="mx-auto max-w-[900px] rounded-[10px] bg-white break-keep [overflow-wrap:anywhere] focus:outline-none"
       >
         <header className="flex flex-col gap-5 px-5 pt-6 pb-5 md:px-8 md:pt-8">
           <nav
@@ -109,7 +195,7 @@ function GuidesIndexPage() {
           >
             <Link
               to="/"
-              className="-my-3 -ml-1 inline-flex items-center px-1 py-3 hover:text-ink hover:underline"
+              className="-my-3 -ml-2.5 inline-flex items-center px-2.5 py-3 hover:text-ink hover:underline"
             >
               홈
             </Link>
@@ -119,75 +205,115 @@ function GuidesIndexPage() {
             </span>
           </nav>
 
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2">
             <h1 className="m-0 text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-ink md:text-[30px]">
               핵심 목적지 주차 가이드
             </h1>
-            <p className="m-0 text-[13px] text-muted-foreground">
-              {EDITORIAL_GUIDES.length}편 ·{' '}
-              <time dateTime={GUIDE_INDEX_LASTMOD}>{formatKoreanDate(GUIDE_INDEX_LASTMOD)}</time>{' '}
-              갱신
-            </p>
             <p className="m-0 max-w-[680px] text-[15.5px] leading-[1.7] text-ink-2">
-              자주 찾는 역·상권 {EDITORIAL_GUIDES.length}곳마다 짧은 용무·장시간·큰 차량처럼
-              상황별로 주차장을 골라, 공식 안내·공공데이터·이용자 후기의 출처를 구분해 1·2·4시간
-              예상 요금과 진입 주의사항을 정리했습니다. 운전이 아직 서툴다면 각 가이드의{' '}
-              <strong className="font-semibold text-ink">초보 참고</strong>부터 확인하세요.
+              역·상권 {EDITORIAL_GUIDES.length}곳의 주차장을 상황별로 골라 요금과 진입 주의사항을
+              정리했습니다.
             </p>
           </div>
 
           <div className="flex flex-col gap-2">
             <label htmlFor={inputId} className="text-[13px] font-semibold text-ink">
-              역·상권 이름으로 찾기
+              역·상권·장소로 찾기
             </label>
             <div className="relative">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-zinc-600"
               />
               <input
+                ref={inputRef}
                 id={inputId}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="예: 잠실, 백화점, 공연"
+                onFocus={liftInput}
+                placeholder="예: 잠실, 성수, 백화점"
                 autoComplete="off"
                 enterKeyHint="search"
                 aria-controls="guide-results"
-                className="h-12 w-full rounded-[10px] bg-zinc-100 pr-4 pl-10 text-[16px] text-ink placeholder:text-muted-foreground"
+                aria-describedby={`${inputId}-status`}
+                className="h-12 w-full scroll-mt-3 rounded-[10px] bg-zinc-100 pr-4 pl-10 text-[16px] text-ink placeholder:text-zinc-600"
               />
             </div>
-            <NearFallbackLink />
+            <p
+              id={`${inputId}-status`}
+              role="status"
+              className="m-0 min-h-5 text-[13.5px] text-ink-2 empty:min-h-0"
+            >
+              {status}
+            </p>
+
+            {noGuide && destinations && destinations.results.length > 0 && (
+              <ul className="m-0 list-none divide-y divide-zinc-100 border-y border-zinc-100 p-0">
+                {destinations.results.map((d) => (
+                  <li key={d.id}>
+                    <Link
+                      to="/near/$slug"
+                      params={{ slug: d.slug }}
+                      className="group flex min-h-12 items-center justify-between gap-3 py-3 text-[15px] font-semibold text-ink hover:text-primary"
+                    >
+                      <span>
+                        {d.name} 근처 주차장
+                        <span className="ml-1.5 font-normal tabular-nums text-muted-foreground">
+                          {d.lotCount}곳 비교
+                        </span>
+                      </span>
+                      <ArrowUpRight aria-hidden="true" className="size-5 shrink-0 text-primary" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {(!trimmed || (noGuide && destinations !== null)) && <NearFallbackLink />}
+
+            {noGuide && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('')
+                  inputRef.current?.focus()
+                }}
+                className="inline-flex min-h-11 w-fit items-center text-[14px] font-semibold text-muted-foreground hover:text-primary"
+              >
+                검색어 지우고 가이드 {EDITORIAL_GUIDES.length}편 모두 보기
+              </button>
+            )}
           </div>
         </header>
 
-        {groups.length > 0 && (
+        {showTabs && (
           <nav
             aria-label="지역 바로가기"
             className="sticky top-0 z-10 flex overflow-x-auto border-y border-zinc-100 bg-white px-3.5 md:px-6"
           >
-            {groups.map(({ id, area, guides }) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                className="inline-flex min-h-11 shrink-0 items-center rounded-md px-1.5 text-[14px] font-semibold whitespace-nowrap text-ink-2 hover:text-primary md:px-2.5"
-              >
-                {area.replace(/^서울 /, '')}
-                <span className="ml-1 font-normal tabular-nums text-muted-foreground">
-                  {guides.length}
-                </span>
-              </a>
-            ))}
+            {groups.map(({ id, area, guides }) => {
+              const current = activeId === id
+              return (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  aria-current={current ? 'location' : undefined}
+                  className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-1.5 text-[14px] font-semibold whitespace-nowrap hover:text-primary focus-visible:outline-offset-[-2px] md:px-2.5 ${current ? 'border-primary text-primary' : 'border-transparent text-ink-2'}`}
+                >
+                  {area.replace(/^서울 /, '')}
+                  <span className="ml-1 font-normal tabular-nums text-muted-foreground">
+                    {guides.length}
+                  </span>
+                </a>
+              )
+            })}
           </nav>
         )}
 
-        <div id="guide-results" aria-live="polite" className="divide-y divide-zinc-100">
-          {trimmed && matchCount > 0 && (
-            <p className="m-0 px-5 pt-5 text-[13px] text-muted-foreground md:px-8">
-              ‘{trimmed}’ 검색 결과 {matchCount}편
-            </p>
-          )}
-
+        <div
+          id="guide-results"
+          className={`divide-y divide-zinc-100 ${showTabs ? '' : 'border-t border-zinc-100'}`}
+        >
           {groups.map(({ id, area, guides }) => (
             <section
               key={id}
@@ -208,34 +334,39 @@ function GuidesIndexPage() {
               </ul>
             </section>
           ))}
-
-          {groups.length === 0 && (
-            <div className="flex flex-col gap-3 px-5 py-8 md:px-8">
-              <p className="m-0 text-[15px] text-ink">
-                ‘{trimmed}’에 맞는 가이드가 아직 없습니다. 전국 목적지 목록에서 반경 1km 주차장을
-                비교해 보세요.
-              </p>
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="inline-flex min-h-11 w-fit items-center text-[14px] font-semibold text-primary hover:underline"
-              >
-                검색어 지우기
-              </button>
-            </div>
-          )}
         </div>
 
-        <footer className="flex flex-col gap-2 px-5 pt-4 pb-6 md:px-8">
-          <NearFallbackLink />
-          <a
-            href="#guides-top"
-            className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[14px] font-semibold text-muted-foreground hover:text-primary"
-          >
-            <ArrowUp aria-hidden="true" className="size-4" />
-            목록 위로
-          </a>
-        </footer>
+        {matchCount > 0 && (
+          <footer className="flex flex-col gap-2 border-t border-zinc-100 px-5 pt-4 pb-6 md:px-8">
+            <NearFallbackLink />
+            <details className="group/details">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[14px] font-semibold text-ink-2 hover:text-primary [&::-webkit-details-marker]:hidden">
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 transition-transform group-open/details:rotate-90"
+                />
+                가이드는 이렇게 만들었습니다
+              </summary>
+              <p className="m-0 max-w-[680px] pb-2 pl-5.5 text-[14.5px] leading-[1.7] text-ink-2">
+                자주 찾는 역·상권마다 짧은 용무·오래 머묾·큰 차량처럼 상황별로 주차장을 골랐습니다.
+                요금과 운영시간은 운영기관 공식 안내, 공공데이터, 이용자 후기의 출처를 구분해
+                적었고, 1·2·4시간 예상 요금과 진입 주의사항을 함께 정리했습니다. 운전이 아직
+                서툴다면 각 가이드의 <strong className="font-semibold text-ink">초보 참고</strong>
+                부터 확인하세요. 최근 갱신{' '}
+                <time dateTime={GUIDE_INDEX_LASTMOD}>{formatKoreanDate(GUIDE_INDEX_LASTMOD)}</time>.
+              </p>
+            </details>
+            {matchCount >= 5 && (
+              <a
+                href="#guides-top"
+                className="inline-flex min-h-11 w-fit items-center gap-1.5 text-[14px] font-semibold text-muted-foreground hover:text-primary"
+              >
+                <ArrowUp aria-hidden="true" className="size-4" />
+                목록 위로
+              </a>
+            )}
+          </footer>
+        )}
       </div>
     </main>
   )

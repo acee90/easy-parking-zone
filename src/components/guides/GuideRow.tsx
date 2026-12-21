@@ -1,6 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { type EditorialGuide, GUIDE_INDEX_LASTMOD } from '@/lib/editorial-guides'
+import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
+
+/** 핵심 사실의 출처. 운영기관 공식 안내로 확인한 주차장이면 공식 안내, 아니면 공공데이터 */
+export function getGuideFactSource(guide: EditorialGuide): '공식 안내' | '공공데이터' {
+  return getVerifiedParkingGuide(guide.keyFact.lotId) ? '공식 안내' : '공공데이터'
+}
 
 /** '2026-12-21' → '2026년 12월 21일' */
 export function formatKoreanDate(raw: string): string {
@@ -22,7 +28,7 @@ export function GuideRow({
   variant = 'full',
 }: {
   guide: EditorialGuide
-  /** compact: 홈 섹션용. 초보 참고와 메타 줄을 뺀다 */
+  /** compact: 홈 섹션용. 이름·주제·핵심 사실만 보인다 */
   variant?: 'full' | 'compact'
 }) {
   const titleId = `guide-${guide.slug}-title`
@@ -35,7 +41,7 @@ export function GuideRow({
         to="/guides/$slug"
         params={{ slug: guide.slug }}
         aria-labelledby={titleId}
-        aria-describedby={summaryId}
+        aria-describedby={variant === 'full' ? summaryId : undefined}
         className="group -mx-2 flex gap-3 rounded-md px-2 py-4 break-keep [overflow-wrap:anywhere]"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -49,26 +55,29 @@ export function GuideRow({
             </h3>
             <p className="m-0 text-[13.5px] font-semibold text-muted-foreground">{guide.topic}</p>
           </div>
-          <p id={summaryId} className="m-0 text-[15px] leading-[1.65] text-ink-2">
-            {guide.summary}
+          <p className="m-0 text-[14.5px] font-semibold tabular-nums text-ink">
+            {guide.keyFact.text}
+            <span className="font-normal text-muted-foreground">
+              {' '}
+              · {getGuideFactSource(guide)}
+            </span>
           </p>
           {variant === 'full' && (
             <>
+              <p id={summaryId} className="m-0 text-[15px] leading-[1.65] text-ink-2">
+                {guide.summary}
+              </p>
               <p className="m-0 flex gap-2 text-[14px] leading-[1.6] text-ink">
                 <span className="mt-px h-fit shrink-0 rounded bg-accent-tint px-1.5 py-px text-[12px] font-bold text-accent-ink">
                   초보 참고
                 </span>
                 <span>{guide.beginnerNote}</span>
               </p>
-              <p className="m-0 text-[13px] tabular-nums text-muted-foreground">
-                주차장 {guide.picks.length}곳 추천 · {guide.comparisonLotIds.length}곳 요금 비교
-                {showUpdated && (
-                  <>
-                    {' · '}
-                    <time dateTime={guide.updatedAt}>{formatKoreanDate(guide.updatedAt)}</time> 갱신
-                  </>
-                )}
-              </p>
+              {showUpdated && (
+                <p className="m-0 text-[13px] tabular-nums text-muted-foreground">
+                  <time dateTime={guide.updatedAt}>{formatKoreanDate(guide.updatedAt)}</time> 갱신
+                </p>
+              )}
             </>
           )}
         </div>
