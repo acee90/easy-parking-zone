@@ -162,6 +162,12 @@ code {
   body {
     @apply bg-background text-foreground;
   }
+  /* 키보드 포커스 링: 기본 1px·반투명 링은 흰 바탕에서 대비가 1.85:1이라 보이지 않는다.
+     유틸리티 레이어의 outline-none·ring 지정이 있으면 그쪽이 이긴다 (base 레이어). */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
 }
 
 /* Search dropdown: always show scrollbar */

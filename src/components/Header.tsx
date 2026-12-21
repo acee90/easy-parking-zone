@@ -117,8 +117,9 @@ function formatCount(n: number): string {
 
 // 좁은 화면(360px 이하)에서 로그인 상태의 사용자 메뉴까지 얹히면 폭이 모자라
 // 라벨이 줄바꿈되며 헤더 높이를 밀어낸다. nowrap으로 줄바꿈 자체를 막고 여백을 줄인다.
+// 눈에 보이는 높이는 28px 그대로 두고, 위아래 8px씩 터치 영역만 넓혀 44px을 맞춘다.
 const navItemBase =
-  'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1 rounded-md text-sm font-medium transition-colors'
+  "relative inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1 rounded-md text-sm font-medium transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']"
 const navActive = `${navItemBase} bg-gray-100 text-foreground`
 const navInactive = `${navItemBase} text-muted-foreground hover:text-foreground hover:bg-gray-50`
 
@@ -166,7 +167,8 @@ export function Header({ active = 'home', showSearch, siteStats }: HeaderProps) 
         ) : (
           <button
             onClick={() => setShowLogin(true)}
-            className="flex items-center gap-1.5 shrink-0 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+            className="relative flex items-center gap-1.5 shrink-0 text-xs before:absolute before:-inset-y-[14px] before:-left-[14px] before:-right-2 before:content-[''] text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+            aria-label="로그인"
           >
             <LogIn className="size-4" />
             <span className="hidden sm:inline">로그인</span>

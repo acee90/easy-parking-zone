@@ -18,9 +18,9 @@ export function Footer() {
 
           {/* 지역 허브 17개는 크롤러의 주요 진입 경로다. 링크를 줄이지 말고 배치만 좁힌다. */}
           <div className="md:col-span-2">
-            <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-zinc-200">
+            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-zinc-200">
               지역별 주차장
-            </h3>
+            </h2>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-zinc-400">
               {PARKING_REGIONS.map((region) => (
                 <Link
@@ -36,9 +36,9 @@ export function Footer() {
           </div>
 
           <div>
-            <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-zinc-200">
+            <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-zinc-200">
               서비스
-            </h3>
+            </h2>
             <ul className="space-y-1.5 text-sm text-zinc-400">
               <li>
                 <Link to="/near" className="transition-colors hover:text-white hover:underline">
@@ -66,7 +66,7 @@ export function Footer() {
 
         <div className="mt-6 border-t border-zinc-700 pt-4">
           <div className="flex flex-col items-center justify-between gap-2 md:flex-row">
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-zinc-400">
               © 2026 쉬운주차장. All rights reserved. 데이터 출처: 공공데이터포털
             </p>
             <div className="flex items-center gap-4 text-xs text-zinc-400">

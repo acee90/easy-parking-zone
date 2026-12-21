@@ -211,7 +211,7 @@ export function SearchBar() {
         type="button"
         aria-label="주차장 및 목적지 검색"
         onClick={() => setDialogOpen(true)}
-        className="sm:hidden flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
+        className="relative sm:hidden flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 transition-colors before:absolute before:-inset-1.5 before:content-['']"
       >
         <Search className="size-4 text-muted-foreground" />
       </button>
