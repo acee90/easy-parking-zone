@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
 import { EDITORIAL_GUIDES, GUIDE_INDEX_LASTMOD } from '@/lib/editorial-guides'
 import { buildGuideIndexJsonLd } from '@/lib/guide-jsonld'
+import { SITE_SEO_NAME } from '@/lib/site'
 
 const CANONICAL = 'https://easy-parking.xyz/guides'
 const TITLE = '핵심 목적지 주차 가이드 (2026) | 쉬운주차장'
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/guides/')({
       { property: 'og:type', content: 'website' },
       { property: 'og:url', content: CANONICAL },
       { property: 'og:image', content: 'https://easy-parking.xyz/og-image.png' },
-      { property: 'og:site_name', content: '쉬운주차장' },
+      { property: 'og:site_name', content: SITE_SEO_NAME },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: TITLE },
       { name: 'twitter:description', content: DESCRIPTION },

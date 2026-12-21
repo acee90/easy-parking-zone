@@ -1,33 +1,34 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ExternalLink, MapPin } from 'lucide-react'
+import { SITE_SEO_NAME } from '@/lib/site'
 import { fetchGuideList } from '@/server/parking'
 
 export const Route = createFileRoute('/event/halfprice-travel/')({
   loader: () => fetchGuideList(),
   head: () => ({
     meta: [
-      { title: '반값여행 주차 가이드 | 쉽주' },
+      { title: `반값여행 주차 가이드 | ${SITE_SEO_NAME}` },
       {
         name: 'description',
         content:
-          '16개 지역 관광지별 주변 주차장 안내. 여행경비 50% 환급, 주차는 쉽주에서 미리 확인.',
+          '16개 지역 관광지별 주변 주차장 안내. 여행경비 50% 환급, 주차는 쉬운주차장에서 미리 확인.',
       },
-      { property: 'og:title', content: '반값여행 주차 가이드 | 쉽주' },
+      { property: 'og:title', content: `반값여행 주차 가이드 | ${SITE_SEO_NAME}` },
       {
         property: 'og:description',
         content:
-          '16개 지역 관광지별 주변 주차장 안내. 여행경비 50% 환급, 주차는 쉽주에서 미리 확인.',
+          '16개 지역 관광지별 주변 주차장 안내. 여행경비 50% 환급, 주차는 쉬운주차장에서 미리 확인.',
       },
       { property: 'og:type', content: 'website' },
       { property: 'og:url', content: 'https://easy-parking.xyz/event/halfprice-travel' },
       { property: 'og:image', content: 'https://easy-parking.xyz/og-image.png' },
-      { property: 'og:site_name', content: '쉽주' },
+      { property: 'og:site_name', content: SITE_SEO_NAME },
       { name: 'twitter:card', content: 'summary_large_image' },
-      { name: 'twitter:title', content: '반값여행 주차 가이드 | 쉽주' },
+      { name: 'twitter:title', content: `반값여행 주차 가이드 | ${SITE_SEO_NAME}` },
       {
         name: 'twitter:description',
         content:
-          '16개 지역 관광지별 주변 주차장 안내. 여행경비 50% 환급, 주차는 쉽주에서 미리 확인.',
+          '16개 지역 관광지별 주변 주차장 안내. 여행경비 50% 환급, 주차는 쉬운주차장에서 미리 확인.',
       },
       { name: 'twitter:image', content: 'https://easy-parking.xyz/og-image.png' },
     ],

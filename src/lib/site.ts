@@ -3,6 +3,8 @@
  * 값이 바뀌면 이 파일만 수정하면 된다.
  */
 export const SITE_NAME = '쉬운주차장'
+export const SITE_SEO_NAME = '쉬운주차장 - 이지파킹'
+export const SITE_ALTERNATE_NAMES = ['쉬운주차장', '이지파킹', 'easy-parking.xyz'] as const
 export const SITE_URL = 'https://easy-parking.xyz'
 
 /** 사용자 문의 및 개인정보 관련 연락 이메일. */
