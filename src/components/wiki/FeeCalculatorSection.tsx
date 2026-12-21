@@ -43,6 +43,28 @@ function maxParkableMinutes(hours: ParkingLot['operatingHours']): number | null 
   return span
 }
 
+function describeFee(
+  pricing: ParkingLot['pricing'],
+  targetMinutes: number,
+  targetFee: number | null,
+): string {
+  const { baseTime, baseFee, extraTime, dailyMax } = pricing
+  if (pricing.isFree) return '무료 주차장입니다'
+  if (targetFee === null) return '추가 요금 정보가 없어 계산할 수 없습니다'
+  if (targetMinutes <= baseTime) {
+    return baseFee > 0
+      ? `기본 ${baseTime}분 ${baseFee.toLocaleString()}원`
+      : `최초 ${baseTime}분 무료`
+  }
+  if (dailyMax && targetFee === dailyMax) {
+    return `1일 최대 요금 ${dailyMax.toLocaleString()}원 적용`
+  }
+  const units = Math.ceil((targetMinutes - baseTime) / extraTime)
+  const head =
+    baseFee > 0 ? `기본 ${baseTime}분 ${baseFee.toLocaleString()}원` : `최초 ${baseTime}분 무료`
+  return `${head} + 추가 ${extraTime}분 × ${units}회`
+}
+
 export function FeeCalculatorSection({ lot }: { lot: ParkingLot }) {
   const [minutes, setMinutes] = useState(60)
 
@@ -54,26 +76,13 @@ export function FeeCalculatorSection({ lot }: { lot: ParkingLot }) {
   const durations = options.length > 0 ? options : DURATIONS.slice(0, 1)
 
   const fee = estimateFee(lot.pricing, minutes)
-  const { baseTime, baseFee, extraTime, dailyMax } = lot.pricing
-
-  let detail: string
-  if (lot.pricing.isFree) {
-    detail = '무료 주차장입니다'
-  } else if (fee === null) {
-    detail = '추가 요금 정보가 없어 계산할 수 없습니다'
-    // 기본 구간 판정이 상한 판정보다 먼저다.
-    // base_fee == daily_max 인 lot(553곳)은 30분에도 "1일 최대 요금 적용"이라 나왔다.
-  } else if (minutes <= baseTime) {
-    detail =
-      baseFee > 0 ? `기본 ${baseTime}분 ${baseFee.toLocaleString()}원` : `최초 ${baseTime}분 무료`
-  } else if (dailyMax && fee === dailyMax) {
-    detail = `1일 최대 요금 ${dailyMax.toLocaleString()}원 적용`
-  } else {
-    const units = Math.ceil((minutes - baseTime) / extraTime)
-    const head =
-      baseFee > 0 ? `기본 ${baseTime}분 ${baseFee.toLocaleString()}원` : `최초 ${baseTime}분 무료`
-    detail = `${head} + 추가 ${extraTime}분 × ${units}회`
-  }
+  const detail = describeFee(lot.pricing, minutes, fee)
+  const rows = durations
+    .map((d) => {
+      const value = estimateFee(lot.pricing, d.minutes)
+      return { ...d, value, basis: describeFee(lot.pricing, d.minutes, value) }
+    })
+    .filter((row): row is typeof row & { value: number } => row.value !== null)
 
   return (
     <section className="flex flex-col">
@@ -109,6 +118,44 @@ export function FeeCalculatorSection({ lot }: { lot: ParkingLot }) {
         </span>
         <span className="text-[11.5px] tabular-nums text-muted-foreground">{detail}</span>
       </div>
+
+      {rows.length > 0 && (
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm tabular-nums">
+            <caption className="sr-only">{lot.name} 시간별 예상 주차 요금표</caption>
+            <thead>
+              <tr className="border-b border-zinc-100 text-[11.5px] font-semibold text-muted-foreground">
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  주차 시간
+                </th>
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  예상 요금
+                </th>
+                <th scope="col" className="py-2 font-semibold">
+                  산출 기준
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {rows.map((row) => (
+                <tr key={row.minutes}>
+                  <th scope="row" className="py-2 pr-3 font-medium text-ink">
+                    {row.label}
+                  </th>
+                  <td className="py-2 pr-3 font-semibold text-ink">
+                    {row.value === 0 ? (
+                      <span className="text-green-700">0원</span>
+                    ) : (
+                      `${row.value.toLocaleString()}원`
+                    )}
+                  </td>
+                  <td className="py-2 text-[12.5px] text-ink-2">{row.basis}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }

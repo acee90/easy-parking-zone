@@ -1,11 +1,31 @@
 import { generateFaqItems } from '@/lib/faq-generator'
+import { getParkingOgImageUrl } from '@/lib/og-image'
 import { isUnsetTimeRange, pricingLabel } from '@/lib/parking-display'
+import { isAllDayFree } from '@/lib/parking-fee'
 import type { ParkingRegion } from '@/lib/parking-regions'
 import { parkingPath } from '@/lib/slug'
-import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
+import { getVerifiedParkingGuide, type VerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
 
 const SITE_URL = 'https://easy-parking.xyz'
+
+export function buildParkingDetailTitle(
+  lot: Pick<ParkingLot, 'name' | 'pricing'>,
+  options: { guide?: VerifiedParkingGuide; visitCheck?: { topic: string } } = {},
+): string {
+  const { guide, visitCheck } = options
+  if (guide) {
+    return guide.pricing.isFree
+      ? `${lot.name} 무료 주차·진입 안내 (2026) | 쉬운주차장`
+      : `${lot.name} 요금·할인·운영시간 안내 (2026) | 쉬운주차장`
+  }
+  if (visitCheck) {
+    return `${lot.name} 요금·운영시간 · ${visitCheck.topic} (2026) | 쉬운주차장`
+  }
+  return isAllDayFree(lot.pricing)
+    ? `${lot.name} 무료 주차·운영시간·난이도 (2026) | 쉬운주차장`
+    : `${lot.name} 요금·운영시간·주차 난이도 (2026) | 쉬운주차장`
+}
 
 /**
  * @param realReviewCount  시드를 제외한 실사용자 리뷰 수
@@ -76,6 +96,7 @@ export function buildParkingLotJsonLd(
       longitude: lot.lng,
     },
     url: getParkingCanonicalUrl(lot),
+    image: getParkingOgImageUrl(lot.id),
     ...(lot.totalSpaces > 0 && { maximumAttendeeCapacity: lot.totalSpaces }),
     ...(lot.phone && { telephone: lot.phone }),
     ...(openingHours.length > 0 && { openingHoursSpecification: openingHours }),

@@ -2,6 +2,7 @@ import { Clock, Phone, Tag } from 'lucide-react'
 import { ParkingActionGroup } from '@/components/ParkingActionGroup'
 import { WikiMiniMap } from '@/components/WikiMiniMap'
 import { SectionShell } from '@/components/wiki/SectionShell'
+import { parkingOgImagePath } from '@/lib/og-image'
 import { formatOperatingHours, formatPhone } from '@/lib/parking-display'
 import type { ParkingLot } from '@/types/parking'
 
@@ -28,7 +29,12 @@ export function LotLocationSection({
   return (
     <SectionShell title="위치" sub="지도 · 로드뷰">
       <div className="flex flex-col gap-3">
-        <WikiMiniMap lat={lot.lat} lng={lot.lng} name={lot.name} />
+        <WikiMiniMap
+          lat={lot.lat}
+          lng={lot.lng}
+          name={lot.name}
+          previewImageUrl={parkingOgImagePath(lot.id)}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           <ParkingActionGroup

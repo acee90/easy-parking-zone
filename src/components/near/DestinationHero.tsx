@@ -58,7 +58,9 @@ export function DestinationHero({
         <h1 className="m-0 text-[25px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink">
           {dest.name} 근처 주차장 {dest.lotCount}곳
         </h1>
-        {dest.address && <p className="m-0 text-[13px] text-muted-foreground">{dest.address}</p>}
+        <p className="m-0 text-[13px] text-muted-foreground">
+          {dest.address ? `${dest.address} · ` : ''}반경 1km 거리·요금·운영시간 비교
+        </p>
       </div>
 
       <dl className="m-0 grid grid-cols-2 gap-y-4 sm:grid-cols-4 sm:divide-x sm:divide-zinc-100">

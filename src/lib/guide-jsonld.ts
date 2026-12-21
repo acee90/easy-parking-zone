@@ -1,5 +1,6 @@
 import type { EditorialGuide } from '@/lib/editorial-guides'
 import { getGuideCanonicalUrl } from '@/lib/editorial-guides'
+import { getGuideOgImageUrl } from '@/lib/og-image'
 
 const SITE_URL = 'https://easy-parking.xyz'
 
@@ -15,7 +16,7 @@ export function buildGuideArticleJsonLd(guide: EditorialGuide, lotCount: number)
     dateModified: guide.updatedAt,
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     url,
-    image: `${SITE_URL}/og-image.png`,
+    image: getGuideOgImageUrl(guide.slug),
     author: {
       '@type': 'Organization',
       name: '쉬운주차장',
