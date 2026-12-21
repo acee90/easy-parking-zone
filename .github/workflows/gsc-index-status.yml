@@ -1,7 +1,12 @@
 name: Search Console 색인 상태 점검
 
-# 수동 실행 전용이다. 결과는 "색인 상태 점검 로그" 이슈에 댓글로 남긴다.
+# 매주 월·목 09:00 KST에 자동 실행하고, 수동으로도 실행할 수 있다.
+# 결과는 "색인 상태 점검 로그" 이슈에 댓글로 남긴다.
+# 예약 실행에서는 inputs가 비어 있어 스크립트 기본값(유형당 40개, 전체 경로, 동시 5개)을 쓴다.
 on:
+  schedule:
+    # GitHub cron은 UTC 기준이다. 월·목 00:00 UTC = 월·목 09:00 KST
+    - cron: "0 0 * * 1,4"
   workflow_dispatch:
     inputs:
       sample_per_type:
