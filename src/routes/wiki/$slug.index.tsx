@@ -5,6 +5,7 @@ import { AlternativeLotsSection } from '@/components/wiki/AlternativeLotsSection
 import { DestinationsForLotSection } from '@/components/wiki/DestinationsForLotSection'
 import { FaqSection } from '@/components/wiki/FaqSection'
 import { FeeCalculatorSection } from '@/components/wiki/FeeCalculatorSection'
+import { LotFacilitySummarySection } from '@/components/wiki/LotFacilitySummarySection'
 import { LotHeroSection } from '@/components/wiki/LotHeroSection'
 import { LotLocationSection } from '@/components/wiki/LotLocationSection'
 import { NearbyPlacesSection } from '@/components/wiki/NearbyPlacesSection'
@@ -53,6 +54,36 @@ function WikiDetailPage() {
   const faqJsonLd = buildParkingFaqJsonLd(seoLot, relatedLots)
   const region = getRegionForAddress(lot.address)
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(lot, region)
+  const hasRealReviews = (tabCounts.realReviews ?? 0) > 0 || reviews.length > 0
+  const showFeeCalculator = !verifiedGuide && !lot.pricing.isFree
+
+  const reputationSection = (
+    <ParkingReputationSections
+      lotId={lot.id}
+      expanded
+      // 흰 시트 위 흰 카드는 경계가 안 보인다 (디자인 규칙 §8)
+      bordered
+      // 리뷰가 먼저, 작성 폼은 그 뒤다 — 읽는 사람이 먼저 온다.
+      sections={['reviews', 'write']}
+      initialReviews={reviews}
+      initialTabCounts={tabCounts}
+      viewAllSlug={slug}
+    />
+  )
+
+  const facilitySection = (
+    <LotFacilitySummarySection
+      lot={lot}
+      verifiedGuide={verifiedGuide}
+      fieldSources={lot.fieldSources ?? DEFAULT_FIELD_SOURCES}
+    />
+  )
+
+  const locationSection = (
+    <LotLocationSection lot={lot} visitTip={verifiedGuide ? undefined : lot.aiTipVisit} />
+  )
+
+  const feeCalculatorSection = showFeeCalculator ? <FeeCalculatorSection lot={lot} /> : null
 
   return (
     <div className="min-h-screen bg-zinc-100">
@@ -117,7 +148,7 @@ function WikiDetailPage() {
           </div>
 
           {/* 페이지 순서(2026-09-04): 요금·점수 히어로 → AI 후기 요약 → 실제 후기 → 일반 정보.
-              중요한 순서대로다. 위치·요금 계산·주변 비교는 "갈지 말지" 정한 뒤에 보는 값이다. */}
+              리뷰가 0건이면 빈 리뷰·작성 폼보다 기본 정보·시간별 요금표·위치를 먼저 보여준다. */}
 
           {verifiedGuide && <VerifiedParkingGuideSection guide={verifiedGuide} />}
 
@@ -157,28 +188,21 @@ function WikiDetailPage() {
             </section>
           )}
 
-          {/* 이용자 후기 + 평가 남기기 — AI 요약 다음이 실제 후기다 */}
-          <ParkingReputationSections
-            lotId={lot.id}
-            expanded
-            // 흰 시트 위 흰 카드는 경계가 안 보인다 (디자인 규칙 §8)
-            bordered
-            // 리뷰가 먼저, 작성 폼은 그 뒤다 — 읽는 사람이 먼저 온다.
-            sections={['reviews', 'write']}
-            initialReviews={reviews}
-            initialTabCounts={tabCounts}
-            viewAllSlug={slug}
-          />
-
-          {/* ── 여기부터는 일반 정보 — 위치 · 요금 계산 · 주변 비교 · FAQ · 근거 ── */}
-
-          {/* 위치 — 「방문 전 확인 항목」 성격이라 방문 팁을 여기 함께 둔다 */}
-          <LotLocationSection lot={lot} visitTip={verifiedGuide ? undefined : lot.aiTipVisit} />
-
-          {/* 요금 계산 — 요금 정보가 모자란 주차장에서는 스스로 렌더하지 않는다.
-              무료 주차장에서는 계산할 것이 없다 (「0원」만 크게 남는다).
-              요금 팁은 위 후기 종합에 이미 있어 여기서 또 넣지 않는다. */}
-          {!verifiedGuide && !lot.pricing.isFree && <FeeCalculatorSection lot={lot} />}
+          {hasRealReviews ? (
+            <>
+              {reputationSection}
+              {facilitySection}
+              {locationSection}
+              {feeCalculatorSection}
+            </>
+          ) : (
+            <>
+              {facilitySection}
+              {feeCalculatorSection}
+              {locationSection}
+              {reputationSection}
+            </>
+          )}
 
           {/* 주변 주차장 비교표 — 사이드바에서 본문으로 옮겼다.
             loader가 이미 8곳의 요금·면수·좌표를 들고 있어 추가 조회가 없다. */}

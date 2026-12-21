@@ -14,6 +14,7 @@ import {
   getDestinationCanonicalUrl,
 } from '@/lib/destination-jsonld'
 import { getEditorialGuideByDestinationId } from '@/lib/editorial-guides'
+import { destinationOgImagePath, getDestinationOgImageUrl } from '@/lib/og-image'
 import { isAllDayFree } from '@/lib/parking-fee'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { parseDestinationIdFromSlug } from '@/lib/slug'
@@ -63,6 +64,8 @@ export const Route = createFileRoute('/near/$slug')({
     const title = buildDestinationTitle(dest, easyCount)
     const desc = buildDestinationDescription(dest, lots)
     const canonicalUrl = getDestinationCanonicalUrl(dest)
+    const ogImageUrl = getDestinationOgImageUrl(dest.id)
+    const ogImageAlt = `${dest.name} 근처 주차장 분포 및 요금 요약`
     return {
       meta: [
         { title },
@@ -75,6 +78,14 @@ export const Route = createFileRoute('/near/$slug')({
         { property: 'og:description', content: desc },
         { property: 'og:type', content: 'article' },
         { property: 'og:url', content: canonicalUrl },
+        { property: 'og:image', content: ogImageUrl },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: ogImageAlt },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: title },
+        { name: 'twitter:description', content: desc },
+        { name: 'twitter:image', content: ogImageUrl },
       ],
     }
   },
@@ -152,7 +163,12 @@ function DestinationPage() {
                 : undefined
             }
           >
-            <WikiMiniMap lat={dest.lat} lng={dest.lng} name={dest.name} />
+            <WikiMiniMap
+              lat={dest.lat}
+              lng={dest.lng}
+              name={dest.name}
+              previewImageUrl={destinationOgImagePath(dest.id)}
+            />
             {region && (
               <div className="mt-3">
                 <Link

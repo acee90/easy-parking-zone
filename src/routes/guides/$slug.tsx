@@ -13,12 +13,11 @@ import {
   buildGuideBreadcrumbJsonLd,
   buildGuideFaqJsonLd,
 } from '@/lib/guide-jsonld'
+import { getGuideOgImageUrl, guideOgImagePath } from '@/lib/og-image'
 import { makeParkingSlug } from '@/lib/slug'
 import { estimateLotFee, getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import { fetchEditorialGuideData } from '@/server/guides'
 import type { DestinationLot } from '@/types/parking'
-
-const SITE_IMAGE = 'https://easy-parking.xyz/og-image.png'
 
 export const Route = createFileRoute('/guides/$slug')({
   loader: async ({ params }) => {
@@ -31,6 +30,8 @@ export const Route = createFileRoute('/guides/$slug')({
     if (!guide) return {}
     const title = `${guide.title} | 쉬운주차장`
     const canonicalUrl = getGuideCanonicalUrl(guide.slug)
+    const ogImageUrl = getGuideOgImageUrl(guide.slug)
+    const ogImageAlt = `${guide.destinationName} 주변 주차장 분포 및 요금 요약`
     return {
       meta: [
         { title },
@@ -43,14 +44,17 @@ export const Route = createFileRoute('/guides/$slug')({
         { property: 'og:description', content: guide.metaDescription },
         { property: 'og:type', content: 'article' },
         { property: 'og:url', content: canonicalUrl },
-        { property: 'og:image', content: SITE_IMAGE },
+        { property: 'og:image', content: ogImageUrl },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: ogImageAlt },
         { property: 'og:site_name', content: '쉽주' },
         { property: 'article:published_time', content: guide.publishedAt },
         { property: 'article:modified_time', content: guide.updatedAt },
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:title', content: title },
         { name: 'twitter:description', content: guide.metaDescription },
-        { name: 'twitter:image', content: SITE_IMAGE },
+        { name: 'twitter:image', content: ogImageUrl },
       ],
     }
   },
@@ -201,6 +205,21 @@ function EditorialGuidePage() {
               ))}
             </dl>
           </header>
+
+          <figure className="m-0 flex flex-col gap-2">
+            <img
+              src={guideOgImagePath(guide.slug)}
+              alt={`${guide.destinationName} 주변 주차장 분포 및 요금 요약`}
+              width={1200}
+              height={630}
+              loading="eager"
+              decoding="async"
+              className="h-auto w-full rounded-[8px] border border-zinc-100"
+            />
+            <figcaption className="text-center text-[11.5px] text-faint">
+              {guide.destinationName} 반경 1km 내 주차장 분포와 주요 요금 요약 카드
+            </figcaption>
+          </figure>
 
           <SectionShell title="상황별 추천 주차장" sub={`${guide.picks.length}곳 선정`}>
             <ul className="m-0 flex list-none flex-col divide-y divide-zinc-100 p-0">
