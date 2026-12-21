@@ -3,6 +3,7 @@ import { ChevronRight, ExternalLink, Info, MapPin, Navigation } from 'lucide-rea
 import spotsData from '@/data/halfprice-travel-spots-geocoded.json'
 import { getDifficultyColor, getDifficultyIcon } from '@/lib/geo-utils'
 import { findRegion } from '@/lib/regions'
+import { SITE_SEO_NAME } from '@/lib/site'
 import { makeParkingSlug } from '@/lib/slug'
 import { fetchGuideDetail } from '@/server/parking'
 
@@ -13,12 +14,12 @@ export const Route = createFileRoute('/event/halfprice-travel/$slug')({
     const name = region?.name ?? params.slug
     return {
       meta: [
-        { title: `${name} 반값여행 주차 가이드 | 쉽주` },
+        { title: `${name} 반값여행 주차 가이드 | ${SITE_SEO_NAME}` },
         {
           name: 'description',
           content: `${name} 관광지별 주변 주차장 정보. 난이도와 요금까지 한눈에 확인하고 여행 준비를 마치세요.`,
         },
-        { property: 'og:title', content: `${name} 반값여행 주차 가이드 | 쉽주` },
+        { property: 'og:title', content: `${name} 반값여행 주차 가이드 | ${SITE_SEO_NAME}` },
         {
           property: 'og:description',
           content: `${name} 관광지별 주변 주차장 정보. 난이도와 요금까지 한눈에 확인하고 여행 준비를 마치세요.`,
@@ -29,9 +30,9 @@ export const Route = createFileRoute('/event/halfprice-travel/$slug')({
           content: `https://easy-parking.xyz/event/halfprice-travel/${params.slug}`,
         },
         { property: 'og:image', content: 'https://easy-parking.xyz/og-image.png' },
-        { property: 'og:site_name', content: '쉽주' },
+        { property: 'og:site_name', content: SITE_SEO_NAME },
         { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:title', content: `${name} 반값여행 주차 가이드 | 쉽주` },
+        { name: 'twitter:title', content: `${name} 반값여행 주차 가이드 | ${SITE_SEO_NAME}` },
         {
           name: 'twitter:description',
           content: `${name} 관광지별 주변 주차장 정보. 난이도와 요금까지 한눈에 확인하고 여행 준비를 마치세요.`,

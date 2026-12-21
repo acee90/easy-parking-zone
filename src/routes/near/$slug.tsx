@@ -17,6 +17,7 @@ import { getEditorialGuideByDestinationId } from '@/lib/editorial-guides'
 import { destinationOgImagePath, getDestinationOgImageUrl } from '@/lib/og-image'
 import { isAllDayFree } from '@/lib/parking-fee'
 import { getRegionForAddress } from '@/lib/parking-regions'
+import { SITE_SEO_NAME } from '@/lib/site'
 import { parseDestinationIdFromSlug } from '@/lib/slug'
 import {
   fetchCuratedLotLinks,
@@ -82,6 +83,7 @@ export const Route = createFileRoute('/near/$slug')({
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
         { property: 'og:image:alt', content: ogImageAlt },
+        { property: 'og:site_name', content: SITE_SEO_NAME },
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:title', content: title },
         { name: 'twitter:description', content: desc },

@@ -4,13 +4,12 @@ import { Toaster } from 'sonner'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { RevisitPrompt } from '@/components/RevisitPrompt'
+import { SITE_ALTERNATE_NAMES, SITE_SEO_NAME, SITE_URL } from '@/lib/site'
 import { fetchSiteStats } from '@/server/parking'
 
 import appCss from '../styles.css?url'
 
-const SITE_URL = 'https://easy-parking.xyz'
-const SITE_NAME = '쉽주'
-const SITE_TITLE = '쉽주 — 주차장 요금·운영시간·난이도 비교'
+const SITE_TITLE = `${SITE_SEO_NAME} | 전국 주차장 요금·운영시간·난이도 비교`
 const SITE_DESC =
   '처음 가는 곳도 주차는 쉽게. 전국 주차장의 위치, 요금, 운영시간과 주차 난이도를 살펴보고 비교하세요.'
 // 애드센스 게시자 ID. public/ads.txt 의 pub-… 와 반드시 같아야 한다.
@@ -39,7 +38,7 @@ export const Route = createRootRoute({
       {
         name: 'keywords',
         content:
-          '쉽주, 쉬운주차장, 주차 난이도, 역 주변 주차장, 주차장 요금, 주차장 운영시간, 초보운전 주차, 전국 주차장 정보',
+          '쉬운주차장, 이지파킹, 주차 난이도, 역 주변 주차장, 주차장 요금, 주차장 운영시간, 초보운전 주차, 전국 주차장 정보',
       },
       {
         name: 'theme-color',
@@ -84,7 +83,7 @@ export const Route = createRootRoute({
       },
       {
         property: 'og:site_name',
-        content: SITE_NAME,
+        content: SITE_SEO_NAME,
       },
       // Twitter Card
       {
@@ -119,7 +118,8 @@ export const Route = createRootRoute({
 const WEBSITE_JSONLD = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'WebSite',
-  name: SITE_NAME,
+  name: SITE_SEO_NAME,
+  alternateName: [...SITE_ALTERNATE_NAMES],
   url: SITE_URL,
   description: SITE_DESC,
   inLanguage: 'ko',

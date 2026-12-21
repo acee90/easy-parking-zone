@@ -8,6 +8,7 @@ import { processScoreRecomputeMessages, type ScoreRecomputeMessage } from './que
 interface Env {
   DB: D1Database
   D1_PROXY_TOKEN?: string
+  INDEXNOW_KEY?: string
 }
 
 function resolveD1(env: Env): D1Database {
@@ -263,6 +264,12 @@ export default {
           : JSON.stringify(buildApiDiscoveryDocument(request), null, 2)
 
       return buildDiscoveryResponse(body, 'application/json; charset=utf-8')
+    }
+
+    if (env.INDEXNOW_KEY && url.pathname.endsWith('.txt')) {
+      const { handleIndexNowKey } = await import('./indexnow-handler')
+      const keyResponse = handleIndexNowKey(url.pathname, request.method, env.INDEXNOW_KEY)
+      if (keyResponse) return keyResponse
     }
 
     const response = await startHandler(request)

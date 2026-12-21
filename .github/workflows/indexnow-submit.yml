@@ -1,0 +1,116 @@
+name: IndexNow 검색엔진 알림
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "제출 대상 모드"
+        type: choice
+        required: true
+        default: "sitemap_all"
+        options:
+          - sitemap_all
+          - sitemap_recent
+          - urls
+      since_days:
+        description: "sitemap_recent 모드에서 최근 N일 이내 lastmod만 제출"
+        required: false
+        default: "7"
+      path_prefix:
+        description: "이 경로로 시작하는 URL만 제출 (예: /guides/)"
+        required: false
+        default: ""
+      urls:
+        description: "urls 모드에서 직접 제출할 URL 목록 (줄바꿈 또는 쉼표 구분)"
+        required: false
+        default: ""
+      endpoints:
+        description: "쉼표로 구분한 IndexNow 엔드포인트 목록"
+        required: false
+        default: "https://api.indexnow.org/indexnow"
+      dry_run:
+        description: "실제 전송 없이 대상 요약만 출력"
+        type: boolean
+        required: false
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - src/lib/editorial-guides.ts
+      - src/lib/verified-parking-guides.ts
+      - src/lib/parking-visit-checks.ts
+      - src/server/sitemap-handler.ts
+      - src/lib/destination-jsonld.ts
+      - src/lib/parking-jsonld.ts
+      - src/lib/guide-jsonld.ts
+      - public/*.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow-submit
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: IndexNow 제출 실행
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+          INDEXNOW_OUT: indexnow-result.json
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_SINCE_DAYS: ${{ inputs.since_days }}
+          INPUT_PATH_PREFIX: ${{ inputs.path_prefix }}
+          INPUT_URLS: ${{ inputs.urls }}
+          INPUT_ENDPOINTS: ${{ inputs.endpoints }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            export INDEXNOW_SINCE_DAYS="3"
+            export INDEXNOW_WAIT_KEY_SEC="180"
+          else
+            export INDEXNOW_ENDPOINTS="${INPUT_ENDPOINTS:-https://api.indexnow.org/indexnow}"
+            export INDEXNOW_WAIT_KEY_SEC="60"
+            if [ "$INPUT_DRY_RUN" = "true" ]; then
+              export INDEXNOW_DRY_RUN="1"
+            fi
+            case "$INPUT_MODE" in
+              sitemap_recent)
+                export INDEXNOW_SINCE_DAYS="${INPUT_SINCE_DAYS:-7}"
+                export INDEXNOW_PATH_PREFIX="$INPUT_PATH_PREFIX"
+                ;;
+              urls)
+                export INDEXNOW_URLS="$INPUT_URLS"
+                ;;
+              *)
+                export INDEXNOW_PATH_PREFIX="$INPUT_PATH_PREFIX"
+                ;;
+            esac
+          fi
+          node scripts/indexnow-submit.mjs
+
+      - name: 실행 요약 기록
+        if: ${{ always() && hashFiles('indexnow-result.json') != '' }}
+        run: |
+          jq -r '
+            "### IndexNow 제출 결과\n"
+            + "- 모드: \(if .dryRun then "Dry-run" else "실제 전송" end)\n"
+            + "- 대상 URL: \(.urlCount)개 (배치 \(.batchCount)개, 제외 \(.skippedCount)개)\n"
+            + "- 키 위치: \(.keyLocation)\n"
+            + "- 엔드포인트: \(.endpoints | join(", "))\n"
+            + (if (.submissions | length) > 0 then
+                "\n| 엔드포인트 | 배치 | URL 수 | 상태 | 결과 |\n|---|---|---|---|---|\n"
+                + ([.submissions[] | "| \(.endpoint) | \(.batch) | \(.count) | \(.status // "-") | \(if .ok then "성공" else (.error // "실패") end) |"] | join("\n"))
+              else
+                ""
+              end)
+          ' indexnow-result.json >> "$GITHUB_STEP_SUMMARY"

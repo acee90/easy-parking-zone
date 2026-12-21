@@ -8,6 +8,7 @@ import { RankingSection } from '@/components/wiki/RankingSection'
 import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
 import { getDb } from '@/db'
 import { PARKING_REGIONS } from '@/lib/parking-regions'
+import { SITE_SEO_NAME } from '@/lib/site'
 import { cachedJson } from '@/server/cache-json'
 import { curateLots } from '@/server/lot-name-quality'
 import { fetchSiteStats } from '@/server/parking'
@@ -171,7 +172,7 @@ export const Route = createFileRoute('/wiki/')({
         property: 'og:image',
         content: 'https://easy-parking.xyz/og-image.png',
       },
-      { property: 'og:site_name', content: '쉽주' },
+      { property: 'og:site_name', content: SITE_SEO_NAME },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: '전국 주차장 난이도·요금·운영시간 비교 | 쉬운주차장' },
       {

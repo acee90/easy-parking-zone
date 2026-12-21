@@ -5,6 +5,7 @@ import { formatPricing } from '@/lib/parking-display'
 import { buildParkingDetailTitle, getParkingCanonicalUrl } from '@/lib/parking-jsonld'
 import { getParkingVisitCheck } from '@/lib/parking-visit-checks'
 import { shouldIndexParkingDetail } from '@/lib/seo-indexing'
+import { SITE_SEO_NAME } from '@/lib/site'
 import { makeParkingSlug, parseIdFromSlug } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import { fetchDestinationsForLot } from '@/server/destinations'
@@ -129,6 +130,7 @@ export const Route = createFileRoute('/wiki/$slug')({
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
         { property: 'og:image:alt', content: ogImageAlt },
+        { property: 'og:site_name', content: SITE_SEO_NAME },
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:title', content: title },
         { name: 'twitter:description', content: desc },

@@ -8,6 +8,7 @@ import { RankingSection } from '@/components/wiki/RankingSection'
 import { getDb } from '@/db'
 import { getRegionByLabel, type ParkingRegion } from '@/lib/parking-regions'
 import { POPULAR_DESTINATIONS } from '@/lib/popular-destinations'
+import { SITE_SEO_NAME } from '@/lib/site'
 import { cachedJson } from '@/server/cache-json'
 import { loadCuratedLotLinks } from '@/server/curated-lots'
 import { fetchDestinationIndex } from '@/server/destinations'
@@ -198,7 +199,7 @@ export const Route = createFileRoute('/wiki/region/$region')({
         { property: 'og:description', content: description },
         { property: 'og:type', content: 'website' },
         { property: 'og:url', content: buildRegionCanonical(label) },
-        { property: 'og:site_name', content: '쉽주' },
+        { property: 'og:site_name', content: SITE_SEO_NAME },
       ],
     }
   },

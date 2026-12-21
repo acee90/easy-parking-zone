@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { LegalSection, LegalShell } from '@/components/legal/LegalShell'
+import { SITE_SEO_NAME } from '@/lib/site'
 
 export const Route = createFileRoute('/about')({
   head: () => ({
@@ -21,6 +22,7 @@ export const Route = createFileRoute('/about')({
       },
       { property: 'og:type', content: 'website' },
       { property: 'og:url', content: 'https://easy-parking.xyz/about' },
+      { property: 'og:site_name', content: SITE_SEO_NAME },
     ],
     links: [{ rel: 'canonical', href: 'https://easy-parking.xyz/about' }],
   }),
@@ -32,9 +34,10 @@ function AboutPage() {
     <LegalShell title="서비스 소개">
       <LegalSection heading="쉬운주차장이란">
         <p>
-          쉬운주차장(쉽주)은 전국 주차장의 <strong>진입 난이도, 요금, 운영시간, 주차면 수</strong>를
-          한곳에 모아 비교할 수 있게 정리한 서비스입니다. 처음 가는 목적지에서 “여기 주차하기 어렵지
-          않을까?”라는 고민을 미리 덜어 드리는 것을 목표로 합니다.
+          쉬운주차장(이지파킹)은 전국 주차장의{' '}
+          <strong>진입 난이도, 요금, 운영시간, 주차면 수</strong>를 한곳에 모아 비교할 수 있게
+          정리한 서비스입니다. 처음 가는 목적지에서 “여기 주차하기 어렵지 않을까?”라는 고민을 미리
+          덜어 드리는 것을 목표로 합니다.
         </p>
       </LegalSection>
 
