@@ -166,7 +166,8 @@ export function Header({ active = 'home', showSearch, siteStats }: HeaderProps) 
         ) : (
           <button
             onClick={() => setShowLogin(true)}
-            className="flex items-center gap-1.5 shrink-0 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+            className="relative flex items-center gap-1.5 shrink-0 text-xs before:absolute before:-inset-y-[14px] before:-left-[14px] before:-right-2 before:content-[''] text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+            aria-label="로그인"
           >
             <LogIn className="size-4" />
             <span className="hidden sm:inline">로그인</span>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   EDITORIAL_GUIDES,
+  GUIDE_AREAS,
   GUIDE_INDEX_LASTMOD,
   getEditorialGuide,
   getEditorialGuideByDestinationId,
@@ -18,6 +19,22 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const ASCII_SLUG = /^[a-z0-9-]+$/
 
 describe('에디토리얼 주차 가이드 데이터', () => {
+  it('목록용 필드가 채워져 있고 묶음마다 4편 이하다', () => {
+    for (const area of GUIDE_AREAS) {
+      const count = EDITORIAL_GUIDES.filter((g) => g.area === area).length
+      expect(count, area).toBeGreaterThan(0)
+      expect(count, area).toBeLessThanOrEqual(4)
+    }
+    for (const guide of EDITORIAL_GUIDES) {
+      expect(GUIDE_AREAS).toContain(guide.area)
+      expect(guide.topic.length, guide.slug).toBeLessThanOrEqual(20)
+      // 목록에서 자르지 않고 모두 보여 주므로 모바일(390px, 한 줄 약 21자) 세 줄을 넘지 않게 한다
+      expect(guide.summary.length, guide.slug).toBeLessThanOrEqual(60)
+      expect(guide.beginnerNote.length, guide.slug).toBeGreaterThan(10)
+      expect(guide.topic).not.toMatch(/\(\d{4}\)/)
+    }
+  })
+
   it('13개 가이드의 슬러그·목적지 ID가 중복 없이 유효하다', () => {
     expect(EDITORIAL_GUIDES).toHaveLength(13)
     expect(GUIDE_INDEX_LASTMOD).toMatch(ISO_DATE)

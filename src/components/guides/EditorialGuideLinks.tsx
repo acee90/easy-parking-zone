@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
+import { GuideRow } from '@/components/guides/GuideRow'
 import { EDITORIAL_GUIDES } from '@/lib/editorial-guides'
 
 const FEATURED_SLUGS = [
@@ -25,7 +26,7 @@ export function EditorialGuideLinks() {
         </h2>
         <Link
           to="/guides"
-          className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline"
         >
           전체 {EDITORIAL_GUIDES.length}편 보기
           <ArrowRight className="size-4" />
@@ -35,25 +36,9 @@ export function EditorialGuideLinks() {
         주요 역과 상권별로 1·2·4시간 예상 요금, 공식 확인 할인 조건, 진입 주의사항을 정리했습니다.
       </p>
 
-      <ul className="mt-3 divide-y divide-zinc-100">
+      <ul className="m-0 mt-1 list-none divide-y divide-zinc-100 p-0">
         {featured.map((guide) => (
-          <li key={guide.slug} className="py-3">
-            <Link
-              to="/guides/$slug"
-              params={{ slug: guide.slug }}
-              className="group block space-y-1"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-ink">
-                  {guide.region}
-                </span>
-                <span className="font-semibold text-ink transition-colors group-hover:text-primary group-hover:underline">
-                  {guide.title}
-                </span>
-              </div>
-              <p className="line-clamp-1 text-sm text-ink-2">{guide.lead}</p>
-            </Link>
-          </li>
+          <GuideRow key={guide.slug} guide={guide} variant="compact" />
         ))}
       </ul>
 
@@ -65,7 +50,7 @@ export function EditorialGuideLinks() {
                 <Link
                   to="/guides/$slug"
                   params={{ slug: guide.slug }}
-                  className="inline-block py-1 text-sm font-semibold text-primary hover:underline"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
                 >
                   {guide.destinationName} 주차 가이드
                 </Link>
