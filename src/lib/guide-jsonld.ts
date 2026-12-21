@@ -1,8 +1,7 @@
 import type { EditorialGuide } from '@/lib/editorial-guides'
 import { getGuideCanonicalUrl } from '@/lib/editorial-guides'
 import { getGuideOgImageUrl } from '@/lib/og-image'
-
-const SITE_URL = 'https://easy-parking.xyz'
+import { SITE_NAME, SITE_SEO_NAME, SITE_URL } from '@/lib/site'
 
 export function buildGuideArticleJsonLd(guide: EditorialGuide, lotCount: number) {
   const url = getGuideCanonicalUrl(guide.slug)
@@ -19,7 +18,8 @@ export function buildGuideArticleJsonLd(guide: EditorialGuide, lotCount: number)
     image: getGuideOgImageUrl(guide.slug),
     author: {
       '@type': 'Organization',
-      name: '쉬운주차장',
+      name: SITE_SEO_NAME,
+      alternateName: SITE_NAME,
       url: SITE_URL,
       logo: {
         '@type': 'ImageObject',
@@ -28,7 +28,8 @@ export function buildGuideArticleJsonLd(guide: EditorialGuide, lotCount: number)
     },
     publisher: {
       '@type': 'Organization',
-      name: '쉬운주차장',
+      name: SITE_SEO_NAME,
+      alternateName: SITE_NAME,
       url: SITE_URL,
       logo: {
         '@type': 'ImageObject',

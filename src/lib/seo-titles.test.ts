@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Destination, ParkingLot } from '@/types/parking'
 import { buildDestinationJsonLd, buildDestinationTitle } from './destination-jsonld'
+import { getEditorialGuide } from './editorial-guides'
+import { buildGuideArticleJsonLd } from './guide-jsonld'
 import { buildParkingDetailTitle, buildParkingLotJsonLd } from './parking-jsonld'
+import { SITE_ALTERNATE_NAMES, SITE_SEO_NAME } from './site'
 import { getVerifiedParkingGuide } from './verified-parking-guides'
 
 const baseDest: Destination = {
@@ -76,5 +79,17 @@ describe('검색 의도 타이틀 및 JSON-LD 이미지', () => {
     expect(buildParkingLotJsonLd(baseLot).image).toBe(
       'https://easy-parking.xyz/api/og/wiki/KA-999.png',
     )
+  })
+
+  it('사이트 SEO 브랜드명과 가이드 JSON-LD가 쉬운주차장 - 이지파킹으로 통일된다', () => {
+    expect(SITE_SEO_NAME).toBe('쉬운주차장 - 이지파킹')
+    expect(SITE_ALTERNATE_NAMES).toContain('쉬운주차장')
+    expect(SITE_ALTERNATE_NAMES).toContain('이지파킹')
+    const guide = getEditorialGuide('seongsu-station')
+    if (!guide) throw new Error('expected seongsu-station guide')
+    const jsonLd = buildGuideArticleJsonLd(guide, 16)
+    expect(jsonLd.author.name).toBe('쉬운주차장 - 이지파킹')
+    expect(jsonLd.publisher.name).toBe('쉬운주차장 - 이지파킹')
+    expect(JSON.stringify(jsonLd)).not.toContain('쉽주')
   })
 })

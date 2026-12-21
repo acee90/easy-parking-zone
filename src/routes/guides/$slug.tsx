@@ -14,6 +14,7 @@ import {
   buildGuideFaqJsonLd,
 } from '@/lib/guide-jsonld'
 import { getGuideOgImageUrl, guideOgImagePath } from '@/lib/og-image'
+import { SITE_SEO_NAME } from '@/lib/site'
 import { makeParkingSlug } from '@/lib/slug'
 import { estimateLotFee, getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import { fetchEditorialGuideData } from '@/server/guides'
@@ -48,7 +49,7 @@ export const Route = createFileRoute('/guides/$slug')({
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
         { property: 'og:image:alt', content: ogImageAlt },
-        { property: 'og:site_name', content: '쉽주' },
+        { property: 'og:site_name', content: SITE_SEO_NAME },
         { property: 'article:published_time', content: guide.publishedAt },
         { property: 'article:modified_time', content: guide.updatedAt },
         { name: 'twitter:card', content: 'summary_large_image' },
