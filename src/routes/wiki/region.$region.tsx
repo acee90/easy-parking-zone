@@ -3,11 +3,13 @@ import { createServerFn } from '@tanstack/react-start'
 import { sql } from 'drizzle-orm'
 import { ChevronRight, MapPin } from 'lucide-react'
 import { PopularDestinations } from '@/components/near/PopularDestinations'
+import { CuratedLotLinks } from '@/components/wiki/CuratedLotLinks'
 import { RankingSection } from '@/components/wiki/RankingSection'
 import { getDb } from '@/db'
 import { getRegionByLabel, type ParkingRegion } from '@/lib/parking-regions'
 import { POPULAR_DESTINATIONS } from '@/lib/popular-destinations'
 import { cachedJson } from '@/server/cache-json'
+import { loadCuratedLotLinks } from '@/server/curated-lots'
 import { fetchDestinationIndex } from '@/server/destinations'
 import { curateLots } from '@/server/lot-name-quality'
 import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
@@ -61,7 +63,7 @@ const fetchRegionHub = createServerFn({ method: 'GET' })
     const region = getRegionByLabel(regionLabel)
     if (!region) throw notFound()
     // 캐시 없이 TTFB 중앙 1.46s 였다 (09-14, 17개). 순위·집계는 크론 주기로만 바뀐다
-    return cachedJson(`region-hub-v4/${encodeURIComponent(region.label)}`, 3600, () =>
+    return cachedJson(`region-hub-v5/${encodeURIComponent(region.label)}`, 3600, () =>
       loadRegionHub(region),
     )
   })
@@ -151,16 +153,19 @@ async function loadRegionHub(region: ParkingRegion) {
     stats = computeRegionStats(statRows, region.prefixes)
   }
 
+  // 지역 목적지를 전부 잇는다. 목적지 페이지가 허브에서 한 번에 닿아야 크롤러가 찾는다.
   const featuredIds = new Set(POPULAR_DESTINATIONS.map((d) => d.id))
   const destinations = (await fetchDestinationIndex())
     .filter((d) => d.region === region.label)
     .sort((a, b) => Number(featuredIds.has(b.id)) - Number(featuredIds.has(a.id)))
-    .slice(0, 8)
     .map(({ id, name, slug }) => ({ id, name, slug }))
+
+  const guides = (await loadCuratedLotLinks()).filter((lot) => lot.region === region.label)
 
   return {
     label: region.label,
     destinations,
+    guides,
     lotCount: Number(statsRow?.lot_count ?? 0),
     reviewCount: Number(statsRow?.review_count ?? 0),
     districts,
@@ -201,7 +206,7 @@ export const Route = createFileRoute('/wiki/region/$region')({
 })
 
 function RegionHubPage() {
-  const { label, lotCount, reviewCount, destinations, districts, stats, easy, free } =
+  const { label, lotCount, reviewCount, destinations, guides, districts, stats, easy, free } =
     Route.useLoaderData()
   // head links가 SSR 직렬화되지 않아 canonical은 React 19 metadata hoisting으로 렌더.
   const canonicalUrl = buildRegionCanonical(label)
@@ -267,6 +272,12 @@ function RegionHubPage() {
           </p>
         </section>
 
+        <CuratedLotLinks
+          title={`${label} 방문 전 확인한 주차장`}
+          description="요금·할인 조건을 운영기관 안내로 확인했거나, 운전자 후기로 진입과 출차를 살펴본 곳입니다."
+          lots={guides}
+          className="rounded-[10px] bg-white px-5 py-5"
+        />
         <PopularDestinations region={label} destinations={destinations} />
         {stats && <RegionStatsSection label={label} stats={stats} />}
 

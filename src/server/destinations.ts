@@ -7,6 +7,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/db'
+import { type DestinationPoint, nearestDestinations } from '@/lib/near/nearby'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { coreQueryString } from '@/lib/search-query'
 import type {
@@ -16,6 +17,7 @@ import type {
   DestinationSummary,
 } from '@/types/parking'
 import { cachedJson } from './cache-json'
+import { loadCuratedLotLinks } from './curated-lots'
 import { ALL_DAY_FREE_SQL } from './parking-price-sql'
 import {
   type DestinationLinkRow,
@@ -93,6 +95,34 @@ export const fetchDestinationsForLot = createServerFn({ method: 'GET' })
     )
     return (rows as unknown as DestinationLinkRow[]).map(rowToDestinationLink)
   })
+
+/**
+ * 목적지 페이지의 "가까운 다른 목적지". 목적지끼리 서로 이어 크롤러가 목록을 거치지 않고도 닿게 한다.
+ * 좌표 목록 한 번(수백 행)을 캐시하고 거리는 메모리에서 계산한다.
+ */
+export const fetchNearbyDestinations = createServerFn({ method: 'GET' })
+  .inputValidator(validateDestinationId)
+  .handler(async ({ data }): Promise<DestinationLink[]> => {
+    const points = await cachedJson('destination-points-v1', 3600, async () => {
+      const rows = await getDb().all(
+        sql`SELECT id, name, slug, category, lat, lng FROM destinations WHERE lat IS NOT NULL AND lng IS NOT NULL`,
+      )
+      return (
+        rows as unknown as Array<
+          Omit<DestinationLinkRow, 'distance_m'> & { lat: number; lng: number }
+        >
+      ).map(({ lat, lng, ...row }): DestinationPoint => {
+        const { distanceM: _, ...link } = rowToDestinationLink({ ...row, distance_m: 0 })
+        return { ...link, lat: Number(lat), lng: Number(lng) }
+      })
+    })
+    return nearestDestinations(points, data.destinationId, 8)
+  })
+
+/** 확인을 마친 주차장 상세(사이트맵 대상) 링크. 지역 허브와 목적지 페이지가 쓴다. */
+export const fetchCuratedLotLinks = createServerFn({ method: 'GET' }).handler(() =>
+  loadCuratedLotLinks(),
+)
 
 interface SummaryRow {
   id: string

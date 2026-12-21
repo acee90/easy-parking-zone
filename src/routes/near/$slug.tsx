@@ -4,6 +4,7 @@ import { DestinationHero } from '@/components/near/DestinationHero'
 import { DestinationLotList } from '@/components/near/DestinationLotList'
 import { EasiestPicks, pickEasiest } from '@/components/near/EasiestPicks'
 import { WikiMiniMap } from '@/components/WikiMiniMap'
+import { CuratedLotLinks } from '@/components/wiki/CuratedLotLinks'
 import { SectionShell } from '@/components/wiki/SectionShell'
 import {
   buildDestinationBreadcrumbJsonLd,
@@ -15,7 +16,12 @@ import {
 import { isAllDayFree } from '@/lib/parking-fee'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { parseDestinationIdFromSlug } from '@/lib/slug'
-import { fetchDestination, fetchDestinationLots } from '@/server/destinations'
+import {
+  fetchCuratedLotLinks,
+  fetchDestination,
+  fetchDestinationLots,
+  fetchNearbyDestinations,
+} from '@/server/destinations'
 
 /**
  * 목적지 페이지 /near/{목적지} (#166)
@@ -32,7 +38,11 @@ export const Route = createFileRoute('/near/$slug')({
     if (params.slug !== dest.slug) {
       throw redirect({ to: '/near/$slug', params: { slug: dest.slug }, statusCode: 301 })
     }
-    const lots = await fetchDestinationLots({ data: { destinationId: id } })
+    const [lots, nearby, curated] = await Promise.all([
+      fetchDestinationLots({ data: { destinationId: id } }),
+      fetchNearbyDestinations({ data: { destinationId: id } }),
+      fetchCuratedLotLinks(),
+    ])
     return {
       dest: {
         ...dest,
@@ -40,6 +50,8 @@ export const Route = createFileRoute('/near/$slug')({
         freeCount: lots.filter(({ lot }) => isAllDayFree(lot.pricing)).length,
       },
       lots,
+      nearby,
+      curated,
     }
   },
   head: ({ loaderData }) => {
@@ -77,8 +89,11 @@ export const Route = createFileRoute('/near/$slug')({
 })
 
 function DestinationPage() {
-  const { dest, lots } = Route.useLoaderData()
+  const { dest, lots, nearby, curated } = Route.useLoaderData()
   const region = getRegionForAddress(dest.address) ?? getRegionForAddress(lots[0]?.lot.address)
+  // 비교표에 이미 있는 주차장은 다시 걸지 않는다
+  const listed = new Set(lots.map(({ lot }) => lot.id))
+  const regionGuides = curated.filter((g) => g.region === region?.label && !listed.has(g.id))
   const easiest = pickEasiest(lots)
   const faq = buildDestinationFaq(dest, lots, easiest[0])
   const canonicalUrl = getDestinationCanonicalUrl(dest)
@@ -131,6 +146,35 @@ function DestinationPage() {
               </div>
             )}
           </SectionShell>
+          {nearby.length > 0 && (
+            <SectionShell title="가까운 다른 목적지" sub="직선거리 순">
+              <ul className="flex flex-wrap gap-x-5 gap-y-2">
+                {nearby.map((d) => (
+                  <li key={d.id}>
+                    <Link
+                      to="/near/$slug"
+                      params={{ slug: d.slug }}
+                      className="inline-block py-1 text-sm font-semibold text-primary hover:underline"
+                    >
+                      {d.name} 근처 주차장
+                    </Link>{' '}
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {d.distanceM >= 1000
+                        ? `${(d.distanceM / 1000).toFixed(1)}km`
+                        : `${d.distanceM}m`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </SectionShell>
+          )}
+          {region && (
+            <CuratedLotLinks
+              title={`${region.label}에서 방문 전 확인한 주차장`}
+              description="요금·할인 조건을 운영기관 안내로 확인했거나, 운전자 후기로 진입과 출차를 살펴본 곳입니다."
+              lots={regionGuides}
+            />
+          )}
           <DestinationFaq items={faq} />
         </div>
       </div>
