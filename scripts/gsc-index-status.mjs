@@ -9,6 +9,8 @@
 //   GSC_SITE_URL              기본 sc-domain:easy-parking.xyz
 //   SITEMAP_URL               기본 https://easy-parking.xyz/sitemap-pages.xml
 //   GSC_OUT                   기본 gsc-index-status.json
+//   GSC_CONCURRENCY           동시에 검사할 URL 수. 기본 5 (API 한도는 분당 약 600회)
+//   GSC_MAX_URLS              앞에서부터 이 개수만 검사한다. 기본은 전체
 import { createSign } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -83,7 +85,9 @@ export function pickAuth(env) {
   if (env.GSC_SERVICE_ACCOUNT_JSON) {
     return { kind: 'serviceAccount', account: JSON.parse(env.GSC_SERVICE_ACCOUNT_JSON) }
   }
-  throw new Error('GSC_ACCESS_TOKEN, GSC_OAUTH_JSON, GSC_SERVICE_ACCOUNT_JSON 중 하나가 필요합니다.')
+  throw new Error(
+    'GSC_ACCESS_TOKEN, GSC_OAUTH_JSON, GSC_SERVICE_ACCOUNT_JSON 중 하나가 필요합니다.',
+  )
 }
 
 export function refreshTokenParams(credentials) {
@@ -106,7 +110,9 @@ async function requestToken(params) {
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok || !body.access_token) {
-    throw new Error(`토큰 발급 실패 HTTP ${res.status} ${body.error ?? ''} ${body.error_description ?? ''}`)
+    throw new Error(
+      `토큰 발급 실패 HTTP ${res.status} ${body.error ?? ''} ${body.error_description ?? ''}`,
+    )
   }
   return body.access_token
 }
@@ -120,15 +126,58 @@ async function getAccessToken(auth) {
   })
 }
 
-async function inspect(token, siteUrl, url) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function inspectOnce(token, siteUrl, url) {
   const res = await fetch(INSPECT_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ inspectionUrl: url, siteUrl, languageCode: 'ko-KR' }),
   })
   const body = await res.json().catch(() => ({}))
-  if (!res.ok) return { url, error: `HTTP ${res.status} ${body?.error?.message ?? ''}`.trim() }
-  return toResult(url, body)
+  if (res.ok) return { result: toResult(url, body) }
+  return {
+    result: { url, error: `HTTP ${res.status} ${body?.error?.message ?? ''}`.trim() },
+    retryable: res.status === 429 || res.status >= 500,
+  }
+}
+
+// 한도 초과(429)나 서버 오류(5xx)는 잠시 쉬었다가 최대 3번 다시 시도한다.
+export async function inspect(token, siteUrl, url, { tries = 3, delayMs = 2000 } = {}) {
+  let last
+  for (let attempt = 1; attempt <= tries; attempt += 1) {
+    try {
+      last = await inspectOnce(token, siteUrl, url)
+    } catch (error) {
+      last = { result: { url, error: `네트워크 오류 ${error.message}` }, retryable: true }
+    }
+    if (!last.retryable) break
+    if (attempt < tries) await sleep(delayMs * attempt)
+  }
+  return last.result
+}
+
+// items를 concurrency개씩 동시에 처리하고, 결과는 items와 같은 순서로 돌려준다.
+export async function runPool(items, concurrency, worker, onDone = () => {}) {
+  const results = new Array(items.length)
+  let next = 0
+  let done = 0
+  async function lane() {
+    for (;;) {
+      const i = next
+      next += 1
+      if (i >= items.length) return
+      results[i] = await worker(items[i], i)
+      done += 1
+      onDone(done, results)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, lane))
+  return results
+}
+
+export function limitUrls(urls, max) {
+  return max > 0 ? urls.slice(0, max) : urls
 }
 
 async function main() {
@@ -139,24 +188,48 @@ async function main() {
 
   const sitemapRes = await fetch(sitemapUrl)
   if (!sitemapRes.ok) throw new Error(`사이트맵 조회 실패 HTTP ${sitemapRes.status}`)
-  const urls = parseSitemapUrls(await sitemapRes.text())
-  if (urls.length === 0) throw new Error('사이트맵에서 URL을 찾지 못했습니다.')
+  const allUrls = parseSitemapUrls(await sitemapRes.text())
+  if (allUrls.length === 0) throw new Error('사이트맵에서 URL을 찾지 못했습니다.')
+  const urls = limitUrls(allUrls, Number(process.env.GSC_MAX_URLS) || 0)
+  const concurrency = Math.max(1, Number(process.env.GSC_CONCURRENCY) || 5)
+  console.log(
+    `사이트맵 ${allUrls.length}개 중 ${urls.length}개를 ${concurrency}개씩 동시에 검사합니다.`,
+  )
 
   const token = await getAccessToken(auth)
-  const results = []
-  for (const url of urls) {
-    results.push(await inspect(token, siteUrl, url))
-    await new Promise((r) => setTimeout(r, 300))
+  const startedAt = Date.now()
+  const write = (results, partial) => {
+    const done = results.filter(Boolean)
+    const report = {
+      checkedAt: new Date().toISOString(),
+      siteUrl,
+      sitemapUrl,
+      sitemapTotal: allUrls.length,
+      partial,
+      summary: summarize(done),
+      results: done,
+    }
+    writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
+    return report
   }
 
-  const report = {
-    checkedAt: new Date().toISOString(),
-    siteUrl,
-    sitemapUrl,
-    summary: summarize(results),
-    results,
-  }
-  writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`)
+  // 25개마다 진행 상황을 출력하고 중간 결과를 저장한다. 시간 초과로 끊겨도 그때까지의 결과가 남는다.
+  const results = await runPool(
+    urls,
+    concurrency,
+    (url) => inspect(token, siteUrl, url),
+    (done, rs) => {
+      if (done % 25 === 0 && done !== urls.length) {
+        console.log(
+          `진행 ${done}/${urls.length} (${Math.round((Date.now() - startedAt) / 1000)}초)`,
+        )
+        write(rs, true)
+      }
+    },
+  )
+
+  const report = write(results, false)
+  console.log(`완료 ${urls.length}개 (${Math.round((Date.now() - startedAt) / 1000)}초)`)
   console.log(JSON.stringify(report.summary))
   if (report.summary.errors === results.length) {
     throw new Error('모든 URL 검사가 실패했습니다. 권한과 API 사용 설정을 확인하세요.')

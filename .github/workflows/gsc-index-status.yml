@@ -3,6 +3,15 @@ name: Search Console 색인 상태 점검
 # 수동 실행 전용이다. 결과는 "색인 상태 점검 로그" 이슈에 댓글로 남긴다.
 on:
   workflow_dispatch:
+    inputs:
+      max_urls:
+        description: "앞에서부터 이 개수만 검사 (비우면 전체)"
+        required: false
+        default: ""
+      concurrency:
+        description: "동시에 검사할 URL 수"
+        required: false
+        default: "5"
 
 permissions:
   contents: read
@@ -11,7 +20,7 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,9 +35,13 @@ jobs:
           GSC_OAUTH_JSON: ${{ secrets.GSC_OAUTH_JSON }}
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
           GSC_OUT: gsc-index-status.json
+          GSC_MAX_URLS: ${{ inputs.max_urls }}
+          GSC_CONCURRENCY: ${{ inputs.concurrency }}
         run: node scripts/gsc-index-status.mjs
 
+      # 검사가 실패하거나 시간 초과로 끊겨도, 그때까지 저장된 결과가 있으면 올린다.
       - name: 결과를 이슈 댓글로 남기기
+        if: ${{ always() && hashFiles('gsc-index-status.json') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -38,17 +51,26 @@ jobs:
             URL=$(gh issue create --title "$TITLE" --body "scripts/gsc-index-status.mjs 결과를 댓글로 쌓는 이슈입니다. 닫지 마세요.")
             NUM=${URL##*/}
           fi
-          {
-            echo "### 실행 $(date -u +'%F %T') UTC (run ${{ github.run_id }})"
-            echo
-            jq -r '.summary | "- 검사 \(.total)개 / 색인됨(PASS) \(.indexed)개 / 오류 \(.errors)개"' gsc-index-status.json
-            echo
-            echo "<details><summary>JSON</summary>"
-            echo
-            echo '```json'
-            jq -c '.' gsc-index-status.json
-            echo '```'
-            echo "</details>"
-          } > comment.md
-          gh issue comment "$NUM" --body-file comment.md
-          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          HEAD="### 실행 $(date -u +'%F %T') UTC (run ${{ github.run_id }})"
+          SUMMARY=$(jq -r '"- 사이트맵 \(.sitemapTotal)개 중 검사 \(.summary.total)개" + (if .partial then " (**중간 저장본: 아직 끝나지 않음**)" else "" end) + "\n- 색인됨(PASS) \(.summary.indexed)개 / 오류 \(.summary.errors)개\n- 상태별: \(.summary.byCoverageState | tojson)"' gsc-index-status.json)
+          # 한 줄에 한 URL: [경로, verdict, coverageState, lastCrawlTime, 오류]. 댓글 한도 때문에 5만 자씩 나눈다.
+          jq -c --arg site "https://easy-parking.xyz" '.results[] | [(.url | sub($site; "")), .verdict, .coverageState, .lastCrawlTime, .error]' gsc-index-status.json > rows.jsonl
+          split -C 50000 -d rows.jsonl part_
+          PARTS=$(ls part_* 2>/dev/null | wc -l)
+          i=0
+          for f in part_*; do
+            i=$((i+1))
+            {
+              echo "$HEAD ($i/$PARTS)"
+              echo
+              if [ "$i" -eq 1 ]; then echo "$SUMMARY"; echo; fi
+              echo "<details><summary>URL별 결과 [경로, verdict, coverageState, lastCrawlTime, 오류]</summary>"
+              echo
+              echo '```'
+              cat "$f"
+              echo '```'
+              echo "</details>"
+            } > comment.md
+            gh issue comment "$NUM" --body-file comment.md
+          done
+          echo "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"

@@ -1,10 +1,13 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildJwt,
+  inspect,
+  limitUrls,
   parseSitemapUrls,
   pickAuth,
   refreshTokenParams,
+  runPool,
   summarize,
   toResult,
   // @ts-expect-error 타입 선언 없는 .mjs 스크립트
@@ -108,5 +111,70 @@ describe('Search Console 색인 상태 스크립트', () => {
         },
       },
     )
+  })
+
+  it('runPool은 동시 실행 수를 지키고 입력 순서대로 결과를 돌려준다', async () => {
+    let running = 0
+    let peak = 0
+    const progress: number[] = []
+    const items = Array.from({ length: 12 }, (_, i) => i)
+    const out = await runPool(
+      items,
+      4,
+      async (n: number) => {
+        running += 1
+        peak = Math.max(peak, running)
+        await new Promise((r) => setTimeout(r, 5 + (n % 3) * 3))
+        running -= 1
+        return n * 2
+      },
+      (done: number) => progress.push(done),
+    )
+    expect(out).toEqual(items.map((n) => n * 2))
+    expect(peak).toBe(4)
+    expect(progress).toEqual(items.map((_, i) => i + 1))
+  })
+
+  it('limitUrls는 0이면 전부, 양수면 앞에서부터 자른다', () => {
+    const urls = ['a', 'b', 'c']
+    expect(limitUrls(urls, 0)).toEqual(urls)
+    expect(limitUrls(urls, 2)).toEqual(['a', 'b'])
+    expect(limitUrls(urls, 10)).toEqual(urls)
+  })
+})
+
+describe('inspect 재시도', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const reply = (status: number, body: unknown) =>
+    ({ ok: status < 400, status, json: async () => body }) as Response
+
+  it('429는 다시 시도해서 성공하면 결과를 돌려준다', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(reply(429, { error: { message: 'quota' } }))
+      .mockResolvedValueOnce(
+        reply(200, { inspectionResult: { indexStatusResult: { verdict: 'PASS' } } }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await inspect('t', 'sc-domain:x', 'https://x/1', { delayMs: 1 })
+    expect(result.verdict).toBe('PASS')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('403 같은 영구 오류는 다시 시도하지 않고 오류로 기록한다', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(403, { error: { message: 'no access' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await inspect('t', 'sc-domain:x', 'https://x/1', { delayMs: 1 })
+    expect(result).toEqual({ url: 'https://x/1', error: 'HTTP 403 no access' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('계속 실패하면 정해진 횟수만 시도하고 오류로 기록한다', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(500, {}))
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await inspect('t', 'sc-domain:x', 'https://x/1', { tries: 3, delayMs: 1 })
+    expect(result.error).toBe('HTTP 500')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 })
