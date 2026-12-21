@@ -26,7 +26,7 @@ export function PopularDestinations({
     <nav aria-label="목적지 주변 주차장" className="rounded-[10px] bg-white px-5 py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-bold">
-          {region ? `${region} 주요 목적지 주변 주차장` : '목적지 주변 주차장'}
+          {region ? `${region} 목적지 주변 주차장` : '목적지 주변 주차장'}
         </h2>
         <Link
           to="/near"
