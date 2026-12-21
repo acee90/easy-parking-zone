@@ -18,7 +18,7 @@ function AdminToolsPage() {
     setSitemapMessage('')
 
     try {
-      const response = await fetch('/sitemap.xml')
+      const response = await fetch('/sitemap-pages.xml')
       if (!response.ok) {
         setSitemapStatus('error')
         setSitemapMessage(`HTTP ${response.status}: ${response.statusText}`)
@@ -93,11 +93,11 @@ function AdminToolsPage() {
             )}
 
             <p className="text-xs text-gray-500">
-              홈에서 소개하는 주차장만 담은
-              <a className="ml-1 underline" href="/sitemap.xml">
-                단일 사이트맵
+              허브·목적지·안내 상세를 담은 기본 사이트맵(
+              <a className="underline" href="/sitemap-pages.xml">
+                /sitemap-pages.xml
               </a>
-              을 제출하세요.
+              )을 제출하세요.
             </p>
           </div>
 

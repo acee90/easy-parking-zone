@@ -209,7 +209,7 @@ function WikiHomePage() {
             </Link>
           </div>
           <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-            요금, 운영시간, 주차면 수, 초보 난이도를 실제 블로그·유튜브 후기 기반으로 비교할 수
+            요금, 운영시간, 주차면 수, 초보 난이도를 이용자 리뷰와 안내 정보를 바탕으로 비교할 수
             있습니다.
           </p>
           <SiteStatsBar siteStats={siteStats} />

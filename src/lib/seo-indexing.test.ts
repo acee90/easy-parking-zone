@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ParkingLot } from '@/types/parking'
+import { PARKING_VISIT_CHECKS } from './parking-visit-checks'
 import { getParkingDetailSeoSignalCount, shouldIndexParkingDetail } from './seo-indexing'
+import { VERIFIED_PARKING_GUIDES } from './verified-parking-guides'
 
 function makeLot(overrides: Partial<ParkingLot> = {}): ParkingLot {
   return {
@@ -45,7 +47,16 @@ describe('shouldIndexParkingDetail', () => {
     ).toBe(true)
   })
 
-  it('구조화 기본 정보가 3개 이상이면 색인 허용', () => {
+  it('공식 안내나 방문 전 확인할 점이 있는 주차장은 리뷰가 없어도 색인 허용', () => {
+    expect(
+      shouldIndexParkingDetail(makeLot({ id: VERIFIED_PARKING_GUIDES[0].id }), { reviews: 0 }),
+    ).toBe(true)
+    expect(
+      shouldIndexParkingDetail(makeLot({ id: PARKING_VISIT_CHECKS[0].id }), { reviews: 0 }),
+    ).toBe(true)
+  })
+
+  it('리뷰·요약·안내 없이 공공데이터 구조화 정보만 3개 이상인 상세는 noindex', () => {
     const lot = makeLot({
       totalSpaces: 120,
       operatingHours: {
@@ -63,7 +74,7 @@ describe('shouldIndexParkingDetail', () => {
     })
 
     expect(getParkingDetailSeoSignalCount(lot)).toBe(3)
-    expect(shouldIndexParkingDetail(lot, { reviews: 0 })).toBe(true)
+    expect(shouldIndexParkingDetail(lot, { reviews: 0 })).toBe(false)
   })
 
   it('이름/주소/좌표뿐인 thin 상세는 noindex 유지', () => {

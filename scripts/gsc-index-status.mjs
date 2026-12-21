@@ -67,6 +67,7 @@ export function toResult(url, body) {
     googleCanonical: s.googleCanonical ?? null,
     userCanonical: s.userCanonical ?? null,
     sitemap: s.sitemap ?? null,
+    referringUrls: Array.isArray(s.referringUrls) ? s.referringUrls : [],
   }
 }
 

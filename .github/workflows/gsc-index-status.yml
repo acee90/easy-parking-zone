@@ -64,9 +64,10 @@ jobs:
             + "\n\n| 유형 | 전체 | 노출됨 | 표본 | 표본 중 색인 | 추정 색인 | 추정 비율 |\n|---|---|---|---|---|---|---|\n"
             + ([.byType | to_entries[] | "| \(.key) | \(.value.total) | \(.value.withImpressions) | \(.value.sampled) | \(.value.sampledIndexed) | \(.value.estimatedIndexed // "-") | \(if .value.estimatedRate == null then "-" else "\(.value.estimatedRate)%" end) |"] | join("\n"))
             + "\n\n- 표본 상태별: \(.summary.byCoverageState | tojson)"
+            + "\n- 진단 요약: fetch=\(([.results[] | select(.pageFetchState != null and .pageFetchState != "PAGE_FETCH_STATE_UNSPECIFIED") | .pageFetchState] | reduce .[] as $s ({}; .[$s] += 1)) | tojson), canonical불일치=\([.results[] | select(.googleCanonical != null and .userCanonical != null and .googleCanonical != .userCanonical)] | length), sitemap인식=\([.results[] | select((.sitemap // [] | length) > 0)] | length), referring보유=\([.results[] | select((.referringUrls // [] | length) > 0)] | length)"
           ' gsc-index-status.json)
-          # 한 줄에 한 URL: [유형, 경로, verdict, coverageState, lastCrawlTime, 오류]. 댓글 한도 때문에 5만 자씩 나눈다.
-          jq -c --arg site "https://easy-parking.xyz" '.results[] | [.type, (.url | sub($site; "")), .verdict, .coverageState, .lastCrawlTime, .error]' gsc-index-status.json > rows.jsonl
+          # 한 줄에 한 URL: [유형, 경로, verdict, coverageState, lastCrawlTime, fetch, canonical, sitemap수, referring수, 오류]. 댓글 한도 때문에 5만 자씩 나눈다.
+          jq -c --arg site "https://easy-parking.xyz" '.results[] | [.type, (.url | sub($site; "")), .verdict, .coverageState, .lastCrawlTime, .pageFetchState, (if .googleCanonical == null then null elif .googleCanonical == .userCanonical then "same" else (.googleCanonical | sub($site; "")) end), (.sitemap // [] | length), (.referringUrls // [] | length), .error]' gsc-index-status.json > rows.jsonl
           split -C 50000 -d rows.jsonl part_
           PARTS=$(ls part_* 2>/dev/null | wc -l)
           if [ "$PARTS" -eq 0 ]; then
@@ -80,7 +81,7 @@ jobs:
               echo "$HEAD ($i/$PARTS)"
               echo
               if [ "$i" -eq 1 ]; then echo "$SUMMARY"; echo; fi
-              echo "<details><summary>표본 URL별 결과 [유형, 경로, verdict, coverageState, lastCrawlTime, 오류]</summary>"
+              echo "<details><summary>표본 URL별 결과 [유형, 경로, verdict, coverageState, lastCrawlTime, fetch, canonical, sitemap수, referring수, 오류]</summary>"
               echo
               echo '```'
               cat "$f"
