@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ArrowRight, ChevronRight } from 'lucide-react'
 import { EstimatedFee } from '@/components/wiki/RelatedParkingLotsSection'
-import { SectionShell } from '@/components/wiki/SectionShell'
+import { DividerCell, DividerGrid, SectionShell } from '@/components/wiki/SectionShell'
 import {
   EDITORIAL_GUIDES,
   type EditorialGuide,
@@ -172,7 +172,7 @@ function EditorialGuidePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
       <article className="mx-auto max-w-[900px] px-4 py-5 text-[15px] leading-[1.7] break-keep [overflow-wrap:anywhere] md:px-5 md:py-6">
-        <div className="flex flex-col divide-y divide-zinc-100 rounded-[10px] bg-white [&>*]:px-4 [&>*]:py-7 md:[&>*]:px-8 md:[&>*]:py-8 [&_h2]:text-[19px] md:[&_h2]:text-[20px]">
+        <div className="flex flex-col divide-y divide-zinc-100 rounded-[10px] bg-white [&>*]:px-4 [&>*]:py-7 md:[&>*]:px-8 md:[&>*]:py-8 [&_h2]:text-[18px] md:[&_h2]:text-[19px]">
           <header className="flex flex-col gap-4">
             <nav
               aria-label="breadcrumb"
@@ -208,29 +208,26 @@ function EditorialGuidePage() {
               <h1 className="m-0 text-[24px] font-extrabold leading-[1.3] tracking-[-0.02em] text-ink md:text-[28px]">
                 {guide.title}
               </h1>
-              <p className="m-0 max-w-[680px] rounded-[8px] border-l-[3px] border-primary bg-zinc-50 px-4 py-3 text-[15.5px] leading-[1.75] text-ink">
+              <p className="m-0 max-w-[680px] text-[16px] leading-[1.75] text-ink-2">
                 {guide.lead}
               </p>
             </div>
 
-            <dl className="m-0 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <DividerGrid cols={4} className="-mx-3.5" aria-label="한눈에 보는 요약">
               {tiles.map((t) => (
-                <div
-                  key={t.label}
-                  className="flex min-w-0 flex-col gap-0.5 rounded-[8px] border border-zinc-200 px-3.5 py-3"
-                >
-                  <dt className="text-[12px] font-semibold text-muted-foreground">{t.label}</dt>
-                  <dd className="m-0 text-[21px] font-extrabold leading-tight tabular-nums text-ink">
+                <DividerCell key={t.label} className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-[12px] font-semibold text-muted-foreground">{t.label}</span>
+                  <strong className="text-[21px] font-extrabold leading-tight tabular-nums text-ink">
                     {t.value}
-                  </dd>
+                  </strong>
                   {t.sub && (
-                    <dd className="m-0 truncate text-[12px] text-muted-foreground" title={t.sub}>
+                    <span className="truncate text-[12px] text-muted-foreground" title={t.sub}>
                       {t.sub}
-                    </dd>
+                    </span>
                   )}
-                </div>
+                </DividerCell>
               ))}
-            </dl>
+            </DividerGrid>
           </header>
 
           <figure className="m-0 hidden flex-col gap-2 md:flex">
@@ -249,7 +246,7 @@ function EditorialGuidePage() {
           </figure>
 
           <SectionShell title="상황별 추천 주차장" sub={`${guide.picks.length}곳 선정`}>
-            <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            <ol className="m-0 flex list-none flex-col divide-y divide-zinc-100 p-0">
               {guide.picks.map((pick, index) => {
                 const entry = lotMap.get(pick.lotId)
                 const lot = entry?.lot
@@ -279,10 +276,7 @@ function EditorialGuidePage() {
                   facts.push({ label: '출처', value: getSourceLabel(lot.id, reviewCount) })
                 }
                 return (
-                  <li
-                    key={pick.lotId}
-                    className="flex flex-col gap-3 rounded-[10px] border border-zinc-200 p-4 md:p-5"
-                  >
+                  <li key={pick.lotId} className="flex flex-col gap-3 py-6 first:pt-1 last:pb-0">
                     <div className="flex flex-col gap-1.5">
                       <span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-accent-tint px-2 py-0.5 text-[12.5px] font-bold text-accent-ink">
                         <span className="tabular-nums">{index + 1}</span>
@@ -317,7 +311,7 @@ function EditorialGuidePage() {
                       {pick.reason}
                     </p>
                     {pick.caution && (
-                      <p className="m-0 flex gap-2 rounded-[8px] bg-warn-tint px-3 py-2.5 text-[14px] leading-[1.65] text-ink">
+                      <p className="m-0 flex max-w-[680px] gap-2 text-[14.5px] leading-[1.7] text-ink-2">
                         <span className="shrink-0 font-bold text-warn">주의</span>
                         <span>{pick.caution}</span>
                       </p>
@@ -362,11 +356,8 @@ function EditorialGuidePage() {
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
                   {comparisonLots.map((dl) => (
-                    <tr
-                      key={dl.lot.id}
-                      className={dl.lot.id === cheapestLotId ? 'bg-good-tint/60' : undefined}
-                    >
-                      <td className="py-3 pr-3 pl-2">
+                    <tr key={dl.lot.id}>
+                      <td className="py-3 pr-3">
                         <Link
                           to="/wiki/$slug"
                           params={{ slug: makeParkingSlug(dl.lot.name, dl.lot.id) }}
@@ -398,14 +389,11 @@ function EditorialGuidePage() {
             </div>
 
             {/* 모바일: 세로 스택 카드 */}
-            <ul className="m-0 flex list-none flex-col gap-2.5 p-0 md:hidden">
+            <ul className="m-0 flex list-none flex-col divide-y divide-zinc-100 p-0 md:hidden">
               {comparisonLots.map((dl) => {
                 const cheapest = dl.lot.id === cheapestLotId
                 return (
-                  <li
-                    key={dl.lot.id}
-                    className={`flex flex-col gap-2.5 rounded-[10px] border p-3.5 ${cheapest ? 'border-good/40 bg-good-tint/50' : 'border-zinc-200'}`}
-                  >
+                  <li key={dl.lot.id} className="flex flex-col gap-2.5 py-4 first:pt-0 last:pb-0">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <Link
@@ -421,11 +409,11 @@ function EditorialGuidePage() {
                         도보 {dl.walkMinutes}분 · {dl.distanceM}m
                       </span>
                     </div>
-                    <dl className="m-0 grid grid-cols-3 overflow-hidden rounded-[8px] border border-zinc-200 bg-white text-center">
+                    <dl className="m-0 grid grid-cols-3 text-center">
                       {[60, 120, 240].map((minutes) => (
                         <div
                           key={minutes}
-                          className="flex flex-col gap-0.5 border-l border-zinc-200 py-2 first:border-l-0"
+                          className="flex flex-col gap-0.5 border-l border-zinc-100 py-1 first:border-l-0"
                         >
                           <dt className="text-[12px] text-muted-foreground">{minutes / 60}시간</dt>
                           <dd className="m-0 text-[15px] tabular-nums text-ink">
@@ -443,7 +431,7 @@ function EditorialGuidePage() {
               })}
             </ul>
 
-            <p className="mt-4 mb-0 max-w-[680px] rounded-[8px] bg-zinc-50 px-3.5 py-3 text-[13px] leading-[1.7] text-muted-foreground">
+            <p className="mt-4 mb-0 max-w-[680px] border-t border-zinc-100 pt-3 text-[13px] leading-[1.7] text-muted-foreground">
               요금은 구매·영화·공영 감면 할인 전 예상 금액이며, 추가 단위요금이 누락되었거나 무료
               플래그와 요금표가 충돌하는 경우 —로 비워 두었습니다. 거리는 직선거리 기준이며,
               공공데이터에 무료로 표기된 민간 건물·시장 주차장은 방문 전 실제 개방 조건을
@@ -544,7 +532,7 @@ function EditorialGuidePage() {
                         <Link
                           to="/guides/$slug"
                           params={{ slug: rel.slug }}
-                          className="inline-block rounded-full border border-zinc-200 px-3.5 py-1.5 text-[14px] font-semibold text-ink transition-colors hover:border-primary hover:text-primary"
+                          className="inline-block rounded-full bg-zinc-100 px-3.5 py-1.5 text-[14px] font-semibold text-ink transition-colors hover:text-primary"
                         >
                           {rel.destinationName} 주차 가이드
                         </Link>
