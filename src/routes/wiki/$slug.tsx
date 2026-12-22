@@ -1,4 +1,5 @@
 import { createFileRoute, Link, notFound, Outlet, redirect } from '@tanstack/react-router'
+import { getEvidencedScore } from '@/lib/geo-utils'
 import { DEFAULT_FIELD_SOURCES, stripUnverifiedEdits } from '@/lib/lot-field-groups'
 import { getParkingOgImageUrl } from '@/lib/og-image'
 import { formatPricing } from '@/lib/parking-display'
@@ -96,7 +97,10 @@ export const Route = createFileRoute('/wiki/$slug')({
     // 모르는 값은 설명에서 뺀다. 화면은 칸을 비우지 않고 "정보 없음"을 남기지만,
     // 검색 결과 설명은 길이가 한정돼 있어 없는 정보를 적을 자리가 아깝다.
     const pricingDesc = pricing.isUnknown ? null : pricing.primary
-    const scoreDesc = lot.difficulty.score ? lot.difficulty.score.toFixed(1) : '정보없음'
+    const score = getEvidencedScore(lot.difficulty)
+    const facts = [score !== null ? `주차 난이도 ${score.toFixed(1)}` : null, pricingDesc]
+      .filter((v) => v !== null)
+      .join(', ')
     const curationPrefix =
       lot.curationTag === 'hell'
         ? '헬난이도 주차장. '
@@ -111,9 +115,7 @@ export const Route = createFileRoute('/wiki/$slug')({
       ? `${lot.name} (${lot.address}). ${guide.summary} 운영사 공식 안내 ${guide.checkedAt} 확인.${reviewDesc}`
       : visitCheck
         ? `${lot.name} (${lot.address}). ${visitCheck.advice}${reviewDesc}`
-        : `${curationPrefix}${lot.name} (${lot.address}) 주차 난이도 ${scoreDesc}${
-            pricingDesc ? `, ${pricingDesc}` : ''
-          }.${reviewDesc}`
+        : `${curationPrefix}${lot.name} (${lot.address})${facts ? ` ${facts}` : ''}.${reviewDesc}`
 
     // canonical/JSON-LD는 TanStack Start head API의 links/scripts가 SSR HTML에
     // 직렬화되지 않아 $slug.index.tsx에서 React 19 metadata hoisting으로 직접 렌더한다.

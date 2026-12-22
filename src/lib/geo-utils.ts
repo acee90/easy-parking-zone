@@ -65,6 +65,21 @@ export function getDifficultyLabel(score: number | null): string {
 
 type Reliability = 'confirmed' | 'estimated' | 'reference' | 'structural' | 'none'
 
+/**
+ * 화면에 점수로 보여 줄 수 있는 쉬움 점수. 근거가 모자라면 null.
+ *
+ * `score` 는 후기가 없는 곳에도 채워져 있다 — 이름과 면수로 만든 구조 추정치(3.0 안팎)다.
+ * 이용자 후기가 뒷받침하는 `confirmed`·`estimated` 만 점수로 읽히게 한다.
+ * 점수를 그리거나 문장에 넣는 자리는 `difficulty.score` 대신 이 함수를 쓴다.
+ */
+export function getEvidencedScore(difficulty: {
+  score: number | null
+  reliability?: Reliability
+}): number | null {
+  const { score, reliability } = difficulty
+  return reliability === 'confirmed' || reliability === 'estimated' ? score : null
+}
+
 /** 신뢰도 등급 → 뱃지 표시 정보 (null = 뱃지 불필요) */
 export function getReliabilityBadge(reliability: Reliability | undefined): {
   label: string

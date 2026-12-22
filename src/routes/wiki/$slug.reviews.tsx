@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ChevronLeft, MessageSquare, Star } from 'lucide-react'
 import { useState } from 'react'
 import { UserReviewCard } from '@/components/parking-reputation/UserReviewCard'
+import { getEvidencedScore } from '@/lib/geo-utils'
 import { makeParkingSlug, parseIdFromSlug } from '@/lib/slug'
 import { fetchParkingDetail } from '@/server/parking'
 import { deleteReview, fetchUserReviews } from '@/server/reviews'
@@ -45,7 +46,7 @@ function ReviewsListPage() {
       .catch(() => {})
   }
 
-  const avgScore = lot.difficulty.score
+  const avgScore = getEvidencedScore(lot.difficulty)
 
   return (
     <div className="min-h-screen bg-zinc-100">

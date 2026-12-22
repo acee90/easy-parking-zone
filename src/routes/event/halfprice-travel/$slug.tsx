@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ChevronRight, ExternalLink, Info, MapPin, Navigation } from 'lucide-react'
 import spotsData from '@/data/halfprice-travel-spots-geocoded.json'
-import { getDifficultyColor, getDifficultyIcon } from '@/lib/geo-utils'
 import { findRegion } from '@/lib/regions'
 import { SITE_SEO_NAME } from '@/lib/site'
 import { makeParkingSlug } from '@/lib/slug'
@@ -17,12 +16,12 @@ export const Route = createFileRoute('/event/halfprice-travel/$slug')({
         { title: `${name} 반값여행 주차 가이드 | ${SITE_SEO_NAME}` },
         {
           name: 'description',
-          content: `${name} 관광지별 주변 주차장 정보. 난이도와 요금까지 한눈에 확인하고 여행 준비를 마치세요.`,
+          content: `${name} 관광지별 주변 주차장 정보. 거리와 무료 여부까지 한눈에 확인하고 여행 준비를 마치세요.`,
         },
         { property: 'og:title', content: `${name} 반값여행 주차 가이드 | ${SITE_SEO_NAME}` },
         {
           property: 'og:description',
-          content: `${name} 관광지별 주변 주차장 정보. 난이도와 요금까지 한눈에 확인하고 여행 준비를 마치세요.`,
+          content: `${name} 관광지별 주변 주차장 정보. 거리와 무료 여부까지 한눈에 확인하고 여행 준비를 마치세요.`,
         },
         { property: 'og:type', content: 'article' },
         {
@@ -35,7 +34,7 @@ export const Route = createFileRoute('/event/halfprice-travel/$slug')({
         { name: 'twitter:title', content: `${name} 반값여행 주차 가이드 | ${SITE_SEO_NAME}` },
         {
           name: 'twitter:description',
-          content: `${name} 관광지별 주변 주차장 정보. 난이도와 요금까지 한눈에 확인하고 여행 준비를 마치세요.`,
+          content: `${name} 관광지별 주변 주차장 정보. 거리와 무료 여부까지 한눈에 확인하고 여행 준비를 마치세요.`,
         },
         { name: 'twitter:image', content: 'https://easy-parking.xyz/og-image.png' },
       ],
@@ -57,7 +56,6 @@ interface SpotParking {
   distanceM: number
   isFree: boolean
   totalSpaces: number
-  finalScore: number | null
 }
 
 interface Spot {
@@ -218,8 +216,6 @@ function SpotCard({ spot }: { spot: Spot }) {
               className="flex items-center gap-2 text-xs hover:bg-gray-50 rounded-md px-2 py-1.5 -mx-2 transition-colors"
             >
               <span className="truncate flex-1">{p.name}</span>
-              <div className={`size-2 rounded-full shrink-0 ${getDifficultyColor(p.finalScore)}`} />
-              <span className="shrink-0">{getDifficultyIcon(p.finalScore)}</span>
               {p.isFree && <span className="text-green-600 shrink-0">무료</span>}
               <span className="text-muted-foreground shrink-0">
                 {p.distanceM < 1000 ? `${p.distanceM}m` : `${(p.distanceM / 1000).toFixed(1)}km`}

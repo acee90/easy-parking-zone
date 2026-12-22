@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { EstimatedFee, PricingCell } from '@/components/wiki/RelatedParkingLotsSection'
 import { SectionShell } from '@/components/wiki/SectionShell'
-import { getDifficultyIcon } from '@/lib/geo-utils'
+import { getDifficultyIcon, getEvidencedScore } from '@/lib/geo-utils'
 import { isAllDayFree } from '@/lib/parking-fee'
 import { makeParkingSlug } from '@/lib/slug'
 import { estimateLotFee, getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
@@ -22,7 +22,13 @@ function hasPricing(dl: DestinationLot): boolean {
   return p.isFree ? isAllDayFree(p) : p.baseTime > 0
 }
 
-function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[] {
+/** 「쉬운 순」 묶음. 후기로 어렵다고 확인된 곳(2.7점 미만)은 아직 모르는 곳보다 뒤에 둔다 */
+function easyGroup(score: number | null): number {
+  if (score === null) return 1
+  return score >= 2.7 ? 0 : 2
+}
+
+export function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[] {
   const arr = [...lots]
   switch (key) {
     case 'near':
@@ -38,12 +44,9 @@ function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[] {
       })
     case 'easy':
       return arr.sort((a, b) => {
-        const sa = a.lot.difficulty.score
-        const sb = b.lot.difficulty.score
-        if (sa === null && sb === null) return a.distanceM - b.distanceM
-        if (sa === null) return 1
-        if (sb === null) return -1
-        return sb - sa || a.distanceM - b.distanceM
+        const sa = getEvidencedScore(a.lot.difficulty)
+        const sb = getEvidencedScore(b.lot.difficulty)
+        return easyGroup(sa) - easyGroup(sb) || (sb ?? 0) - (sa ?? 0) || a.distanceM - b.distanceM
       })
     case 'free':
       return arr
@@ -65,7 +68,7 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
 
   const anyPricing = lots.some(hasPricing)
   const anySpaces = lots.some((dl) => dl.lot.totalSpaces > 0)
-  const anyScore = lots.some((dl) => dl.lot.difficulty.score !== null)
+  const anyScore = lots.some((dl) => getEvidencedScore(dl.lot.difficulty) !== null)
   const noPricingCount = lots.filter((dl) => !hasPricing(dl)).length
   const freeCount = lots.filter((dl) => isAllDayFree(dl.lot.pricing)).length
   const verified = lots.flatMap(({ lot }) => {
@@ -106,7 +109,9 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
         </ul>
       )}
       <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="정렬">
-        {TABS.filter((t) => t.key !== 'free' || freeCount > 0).map((t) => (
+        {TABS.filter(
+          (t) => (t.key !== 'free' || freeCount > 0) && (t.key !== 'easy' || anyScore),
+        ).map((t) => (
           <button
             key={t.key}
             type="button"
@@ -128,6 +133,7 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
       <ul className="m-0 flex list-none flex-col divide-y divide-zinc-100 p-0 md:hidden">
         {sorted.map((dl) => {
           const { lot } = dl
+          const score = getEvidencedScore(lot.difficulty)
           return (
             <li key={lot.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
               <div className="flex items-baseline justify-between gap-2">
@@ -154,9 +160,9 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
                   </span>
                 )}
                 {anySpaces && lot.totalSpaces > 0 && <span>{lot.totalSpaces}면</span>}
-                {anyScore && lot.difficulty.score !== null && (
+                {score !== null && (
                   <span>
-                    {getDifficultyIcon(lot.difficulty.score)} {lot.difficulty.score.toFixed(1)}
+                    {getDifficultyIcon(score)} {score.toFixed(1)}
                   </span>
                 )}
               </div>
@@ -181,6 +187,7 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
           <tbody className="divide-y divide-zinc-100">
             {sorted.map((dl) => {
               const { lot } = dl
+              const score = getEvidencedScore(lot.difficulty)
               return (
                 <tr key={lot.id}>
                   <td className="py-2.5 pr-2">
@@ -216,10 +223,9 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
                   )}
                   {anyScore && (
                     <td className="py-2.5 tabular-nums">
-                      {lot.difficulty.score !== null ? (
+                      {score !== null ? (
                         <>
-                          {getDifficultyIcon(lot.difficulty.score)}{' '}
-                          {lot.difficulty.score.toFixed(1)}
+                          {getDifficultyIcon(score)} {score.toFixed(1)}
                         </>
                       ) : (
                         <span className="text-muted-foreground">—</span>

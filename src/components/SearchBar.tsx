@@ -3,7 +3,7 @@ import { ArrowUpRight, MapPin, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { getDifficultyIcon } from '@/lib/geo-utils'
+import { getDifficultyIcon, getEvidencedScore } from '@/lib/geo-utils'
 import { makeParkingSlug } from '@/lib/slug'
 import { searchDestinations } from '@/server/destinations'
 import { searchParkingLots } from '@/server/parking'
@@ -143,24 +143,27 @@ function SearchResults({
             <div className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground bg-gray-50 sticky top-0">
               주차장 바로가기
             </div>
-            {lotResults.map((lot) => (
-              <Link
-                key={lot.id}
-                to="/wiki/$slug"
-                params={{ slug: makeParkingSlug(lot.name, lot.id) }}
-                onClick={() => onSelect(lot.name)}
-                className="block w-full text-left px-3 py-2.5 hover:bg-gray-50 border-b last:border-b-0 transition-colors"
-              >
-                <div className="flex items-center gap-2">
-                  <MapPin className="size-3.5 text-primary shrink-0" />
-                  <span className="text-sm font-medium truncate">{lot.name}</span>
-                  <span className="shrink-0 text-xs">
-                    {getDifficultyIcon(lot.difficulty.score)}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground truncate pl-5.5">{lot.address}</p>
-              </Link>
-            ))}
+            {lotResults.map((lot) => {
+              const score = getEvidencedScore(lot.difficulty)
+              return (
+                <Link
+                  key={lot.id}
+                  to="/wiki/$slug"
+                  params={{ slug: makeParkingSlug(lot.name, lot.id) }}
+                  onClick={() => onSelect(lot.name)}
+                  className="block w-full text-left px-3 py-2.5 hover:bg-gray-50 border-b last:border-b-0 transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <MapPin className="size-3.5 text-primary shrink-0" />
+                    <span className="text-sm font-medium truncate">{lot.name}</span>
+                    {score !== null && (
+                      <span className="shrink-0 text-xs">{getDifficultyIcon(score)}</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground truncate pl-5.5">{lot.address}</p>
+                </Link>
+              )
+            })}
           </>
         )}
       </div>
