@@ -1,3 +1,4 @@
+import { getEvidencedScore } from '@/lib/geo-utils'
 import { formatOperatingHours, formatPricing } from '@/lib/parking-display'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
@@ -63,8 +64,8 @@ function buildPricingAnswer(lot: ParkingLot): string | null {
 }
 
 function buildDifficultyAnswer(lot: ParkingLot): string | null {
-  const score = lot.difficulty.score
-  if (score === null) return '난이도 정보가 충분하지 않습니다.'
+  const score = getEvidencedScore(lot.difficulty)
+  if (score === null) return '아직 이용자 후기가 없어 쉬움 점수를 매기지 않았습니다.'
   const s = score.toFixed(1)
   if (score >= 4.0) return `쉬움 점수 ${s}점으로 초보운전자도 편하게 이용할 수 있습니다.`
   if (score >= 3.3)

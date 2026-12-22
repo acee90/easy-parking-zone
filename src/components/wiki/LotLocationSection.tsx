@@ -2,6 +2,7 @@ import { Clock, Phone, Tag } from 'lucide-react'
 import { ParkingActionGroup } from '@/components/ParkingActionGroup'
 import { WikiMiniMap } from '@/components/WikiMiniMap'
 import { SectionShell } from '@/components/wiki/SectionShell'
+import { getEvidencedScore } from '@/lib/geo-utils'
 import { parkingOgImagePath } from '@/lib/og-image'
 import { formatOperatingHours, formatPhone } from '@/lib/parking-display'
 import type { ParkingLot } from '@/types/parking'
@@ -25,6 +26,7 @@ export function LotLocationSection({
 }) {
   const operatingHours = formatOperatingHours(lot.operatingHours)
   const phoneLabel = formatPhone(lot.phone)
+  const score = getEvidencedScore(lot.difficulty)
 
   return (
     <SectionShell title="위치" sub="지도 · 로드뷰">
@@ -89,9 +91,9 @@ export function LotLocationSection({
         {visitTip && (
           <div className="text-[14px] leading-relaxed text-ink-2">
             <span className="mb-0.5 block text-[13px] font-bold text-ink">
-              {lot.difficulty.score !== null && lot.difficulty.score >= 4.0
+              {score !== null && score >= 4.0
                 ? '방문 팁 (초보 추천)'
-                : lot.difficulty.score !== null && lot.difficulty.score < 2.0
+                : score !== null && score < 2.0
                   ? '방문 팁 (주의 필요)'
                   : '방문 팁'}
             </span>

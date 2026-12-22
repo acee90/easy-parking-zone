@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { SectionShell } from '@/components/wiki/SectionShell'
-import { getDifficultyIcon, getDifficultyLabel } from '@/lib/geo-utils'
+import { getDifficultyIcon, getDifficultyLabel, getEvidencedScore } from '@/lib/geo-utils'
 import { makeParkingSlug } from '@/lib/slug'
 import type { DestinationLot } from '@/types/parking'
 
@@ -10,18 +10,11 @@ import type { DestinationLot } from '@/types/parking'
  * 근거가 못 된다 — 발행 목적지에 걸린 주차장 5,308곳 중 65% 가 structural 이다 (2026-09-03).
  * reference(n_effective < 1)도 신호 한 조각뿐이라 제외한다. 남는 것이 없으면 섹션을 그리지 않는다.
  */
-const TRUSTED = new Set(['estimated', 'confirmed'])
 export const MIN_EASIEST_SCORE = 3.3
 
 export function pickEasiest(lots: DestinationLot[], limit = 3): DestinationLot[] {
   return lots
-    .filter(
-      (dl) =>
-        dl.lot.difficulty.score !== null &&
-        dl.lot.difficulty.score >= MIN_EASIEST_SCORE &&
-        dl.lot.difficulty.reliability !== undefined &&
-        TRUSTED.has(dl.lot.difficulty.reliability),
-    )
+    .filter((dl) => (getEvidencedScore(dl.lot.difficulty) ?? 0) >= MIN_EASIEST_SCORE)
     .sort((a, b) => (b.lot.difficulty.score ?? 0) - (a.lot.difficulty.score ?? 0))
     .slice(0, limit)
 }

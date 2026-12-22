@@ -6,4 +6,6 @@
 
 직접 작성한 리뷰가 한 건이면 신뢰도는 `estimated`, 두 건 이상이면 `confirmed`다. 리뷰가 없으면 구조 기본값이 보정된 경우 `structural`, 그 외에는 `none`을 사용한다. 상세페이지의 이용자 평균 별점은 별도로 계산한다.
 
+화면과 검색 설명에는 `estimated`와 `confirmed` 점수만 보여 준다. 판정은 `getEvidencedScore`([`geo-utils.ts`](../../src/lib/geo-utils.ts)) 하나로 하며, 리뷰가 없는 곳의 구조 점수는 숫자나 아이콘으로 표시하지 않는다. 목적지 페이지의 「쉬운 순」은 2.7점 이상, 점수 없는 곳(거리순), 2.7점 미만 순서다.
+
 리뷰 등록·삭제 후 Worker는 `score-recompute-queue`에 주차장 ID를 보낸다. 소비자가 같은 ID를 묶어 `parking_lot_stats`의 점수와 리뷰 집계를 갱신한다. 저장된 AI 요약과 이용 팁은 점수 계산에 포함되지 않는다.
