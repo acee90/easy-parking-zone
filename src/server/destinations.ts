@@ -5,7 +5,7 @@
  * db.run() 은 로컬 miniflare 에서 rows 가 비므로 db.all() 만 쓴다.
  */
 import { createServerFn } from '@tanstack/react-start'
-import { sql } from 'drizzle-orm'
+import { type SQL, sql } from 'drizzle-orm'
 import { getDb } from '@/db'
 import { toMapDots } from '@/lib/guide-fees'
 import { HOME_DESTINATIONS } from '@/lib/home-destinations'
@@ -144,15 +144,16 @@ export const searchDestinations = createServerFn({ method: 'GET' })
     const core = coreQueryString(data.query).replace(/\s+/g, '')
     if (core.length < 2) return []
     const db = getDb()
-    const like = `%${core}%`
+    // D1 의 LIKE 는 패턴이 50바이트(한글 16자)를 넘으면 실패한다. 긴 주소도 받도록 instr 로 찾는다
+    const has = (name: SQL) => sql`instr(lower(REPLACE(${name}, ' ', '')), lower(${core})) > 0`
     const rows = await db.all(
       sql`SELECT d.id, d.name, d.slug, d.category, d.address, d.lot_count, d.free_count,
             (SELECT p.address FROM destination_lots dl JOIN parking_lots p ON p.id = dl.parking_lot_id
               WHERE dl.destination_id = d.id ORDER BY dl.rank LIMIT 1) AS nearest_address
           FROM destinations d
-          WHERE REPLACE(d.name, ' ', '') LIKE ${like}
+          WHERE ${has(sql`d.name`)}
              OR EXISTS (SELECT 1 FROM destination_aliases a
-                        WHERE a.destination_id = d.id AND REPLACE(a.alias, ' ', '') LIKE ${like})
+                        WHERE a.destination_id = d.id AND ${has(sql`a.alias`)})
           ORDER BY (REPLACE(d.name, ' ', '') = ${core}) DESC, d.lot_count DESC
           LIMIT 3`,
     )

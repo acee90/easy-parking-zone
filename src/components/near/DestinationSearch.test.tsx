@@ -8,13 +8,13 @@ const { navigate, stations, lots, state } = vi.hoisted(() => ({
   navigate: vi.fn(),
   stations: vi.fn(),
   lots: vi.fn(),
-  state: { placeQuery: undefined as string | undefined },
+  state: { __TSR_key: 'a' },
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
   useNavigate: () => navigate,
   useHydrated: () => true,
-  useLocation: ({ select }: { select: (l: object) => unknown }) => select({ state }),
+  useRouter: () => ({ history: { location: { state } } }),
 }))
 vi.mock('@/server/destinations', () => ({ searchDestinations: stations }))
 vi.mock('@/server/parking', () => ({ searchParkingLots: lots }))
@@ -30,7 +30,7 @@ const opened = () => navigate.mock.calls.map(([to]) => to.params?.slug).filter(B
 beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
-  state.placeQuery = undefined
+  state.__TSR_key = Math.random().toString()
   lots.mockResolvedValue([])
 })
 afterEach(() => {
@@ -113,7 +113,6 @@ describe('DestinationSearch', () => {
     await wait()
     first.unmount()
     stations.mockClear()
-    state.placeQuery = '대전'
     render(<DestinationSearch />)
     expect(screen.getByText('대전역')).toBeTruthy()
     await wait()
@@ -131,5 +130,38 @@ describe('DestinationSearch', () => {
     await wait()
     expect(status()).toContain('20곳까지만')
     expect(screen.getAllByText('코엑스 근처 · 서울')).toHaveLength(20)
+  })
+
+  it('Enter 를 누르고 다른 화면으로 떠났으면 늦은 결과로 끌고 가지 않는다', async () => {
+    stations.mockResolvedValue([station('울산역')])
+    render(<DestinationSearch />)
+    type('울산')
+    enter()
+    state.__TSR_key = 'guides'
+    await wait()
+    expect(opened()).toEqual([])
+  })
+
+  it('실패한 뒤 Enter 로도 다시 찾는다', async () => {
+    stations.mockRejectedValueOnce(new Error('offline'))
+    stations.mockResolvedValue([station('광주역')])
+    render(<DestinationSearch />)
+    type('광주')
+    await wait()
+    enter()
+    await wait()
+    expect(opened()).toEqual(['광주역-D-1'])
+  })
+
+  it('찾는 동안 Enter 를 거듭 눌러도 전체 주차장은 한 번만 훑는다', async () => {
+    stations.mockResolvedValue([])
+    lots.mockReturnValue(new Promise(() => {}))
+    render(<DestinationSearch />)
+    type('스타필드')
+    await wait()
+    enter()
+    enter()
+    enter()
+    expect(lots).toHaveBeenCalledTimes(1)
   })
 })

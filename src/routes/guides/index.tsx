@@ -177,7 +177,7 @@ function GuidesIndexPage() {
   // 휴대폰에서는 키보드가 화면 아래 절반을 가린다. 검색창을 위로 올려 결과 상태가 보이게 한다
   const liftInput = () => {
     if (window.matchMedia('(max-width: 767px)').matches) {
-      inputRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      inputRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
     }
   }
 

@@ -1,4 +1,4 @@
-import { Link, useHydrated, useLocation, useNavigate } from '@tanstack/react-router'
+import { Link, useHydrated, useNavigate, useRouter } from '@tanstack/react-router'
 import { ChevronRight, Search } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { coreQueryString, LOT_SEARCH_LIMIT, normalizeSearchQuery } from '@/lib/search-query'
@@ -6,13 +6,6 @@ import { makeParkingSlug } from '@/lib/slug'
 import { searchDestinations } from '@/server/destinations'
 import { searchParkingLots } from '@/server/parking'
 import type { DestinationSummary, ParkingLot } from '@/types/parking'
-
-declare module '@tanstack/history' {
-  interface HistoryState {
-    /** 검색 결과에서 상세로 갔다가 돌아왔을 때 되살릴 검색어 */
-    placeQuery?: string
-  }
-}
 
 interface Found {
   destinations: DestinationSummary[]
@@ -22,6 +15,9 @@ interface Found {
 
 /** 한 번 찾은 검색어. 고쳐 쓰거나 뒤로 왔을 때 서버에 다시 묻지 않는다 */
 const cache = new Map<string, Found>()
+
+/** 방문 기록 한 칸(__TSR_key)마다 친 검색어. 상세에 다녀와도 되살린다 */
+const queryByVisit = new Map<string, string>()
 
 /** Enter 로 바로 열 역. 하나뿐이거나 이름이 정확히 같을 때만 고른다 */
 function certainDestination(query: string, destinations: DestinationSummary[]) {
@@ -67,26 +63,33 @@ export function DestinationSearch({ children }: { children?: ReactNode }) {
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
-  const savedQuery = useLocation({ select: (l) => l.state.placeQuery ?? '' })
+  const { history } = useRouter()
+  const visit = () => history.location.state.__TSR_key ?? ''
   const hydrated = useHydrated()
-  const [query, setQuery] = useState(hydrated ? savedQuery : '')
+  const [query, setQuery] = useState(() => (hydrated && queryByVisit.get(visit())) || '')
   const [found, setFound] = useState<Record<string, Found>>(() => Object.fromEntries(cache))
   const [failed, setFailed] = useState<string | null>(null)
   const [lotsLoading, setLotsLoading] = useState(false)
   const statusRef = useRef<HTMLParagraphElement>(null)
-  /** 결과가 오기 전에 Enter 를 누른 검색어 */
-  const submitted = useRef<string | null>(null)
+  /** 결과가 오기 전에 Enter 를 누른 검색어. 그 사이 다른 화면으로 떠났으면 따르지 않는다 */
+  const submitted = useRef<{ query: string; visit: string } | null>(null)
+  /** 지금 전체 주차장에서 찾고 있는 검색어. Enter 를 거듭 눌러도 한 번만 찾는다 */
+  const scanning = useRef<string | null>(null)
   const trimmed = query.trim()
   const latest = useRef(trimmed)
   latest.current = trimmed
 
-  // 화면이 준비되기 전에 입력한 글자, ?q= 로 제출된 검색어, 새로고침 전 검색어를 이어받는다
+  // 화면이 준비되기 전에 입력한 글자와 ?q= 로 제출된 검색어를 이어받는다
   // biome-ignore lint/correctness/useExhaustiveDependencies: 처음 한 번만 이어받는다
   useEffect(() => {
-    const early =
-      inputRef.current?.value || new URLSearchParams(window.location.search).get('q') || savedQuery
-    if (early && !query) setQuery(early.slice(0, 100))
+    const early = inputRef.current?.value || new URLSearchParams(window.location.search).get('q')
+    if (early && !query) change(early.slice(0, 100))
   }, [])
+
+  const change = (value: string) => {
+    setQuery(value)
+    queryByVisit.set(visit(), value)
+  }
 
   const keep = (q: string, value: Found) => {
     cache.set(q, value)
@@ -96,9 +99,12 @@ export function DestinationSearch({ children }: { children?: ReactNode }) {
   const open = (d: DestinationSummary) => navigate({ to: '/near/$slug', params: { slug: d.slug } })
 
   const findLots = async (q: string, destinations: DestinationSummary[]) => {
+    if (scanning.current === q) return
+    scanning.current = q
     setLotsLoading(true)
     setFailed(null)
     const lots = await searchParkingLots({ data: { query: q } }).catch(() => null)
+    if (scanning.current === q) scanning.current = null
     if (lots) keep(q, { destinations, lots })
     if (latest.current !== q) return
     setLotsLoading(false)
@@ -111,7 +117,8 @@ export function DestinationSearch({ children }: { children?: ReactNode }) {
     if (destinations && !cache.has(q)) keep(q, { destinations, lots: null })
     if (latest.current !== q) return
     if (!destinations) setFailed(q)
-    else if (submitted.current === q) act(q, destinations, null)
+    else if (submitted.current?.query === q && submitted.current.visit === visit())
+      act(q, destinations, null)
   }
 
   /** Enter: 갈 역이 분명하면 열고, 역이 없으면 주차장에서 찾는다 */
@@ -129,17 +136,10 @@ export function DestinationSearch({ children }: { children?: ReactNode }) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 검색어가 바뀔 때만 다시 찾는다
   useEffect(() => {
-    setLotsLoading(false)
+    setLotsLoading(scanning.current === trimmed)
     setFailed(null)
     submitted.current = null
     const timer = setTimeout(() => {
-      if (trimmed !== savedQuery)
-        navigate({
-          to: '.',
-          state: (prev) => ({ ...prev, placeQuery: trimmed || undefined }),
-          replace: true,
-          resetScroll: false,
-        })
       if (trimmed.length >= 2 && !cache.has(trimmed)) void findDestinations(trimmed)
     }, 300)
     return () => clearTimeout(timer)
@@ -179,7 +179,10 @@ export function DestinationSearch({ children }: { children?: ReactNode }) {
             e.preventDefault()
             if (trimmed.length < 2) return
             if (result) act(trimmed, destinations, result.lots)
-            else submitted.current = trimmed
+            else {
+              submitted.current = { query: trimmed, visit: visit() }
+              if (hasFailed) void findDestinations(trimmed)
+            }
           }}
         >
           <label htmlFor={inputId} className="sr-only">
@@ -197,11 +200,11 @@ export function DestinationSearch({ children }: { children?: ReactNode }) {
               type="search"
               value={query}
               maxLength={100}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => change(e.target.value)}
               // 휴대폰에서는 키보드가 아래 절반을 가린다. 결과가 보이게 검색창을 위로 올린다
               onFocus={() => {
                 if (window.matchMedia('(max-width: 767px)').matches)
-                  inputRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                  inputRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
               }}
               placeholder="역이나 주차장 이름"
               autoComplete="off"

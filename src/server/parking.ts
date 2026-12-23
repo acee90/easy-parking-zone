@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
-import { and, count, desc, eq, sql } from 'drizzle-orm'
+import { and, count, desc, eq, type SQL, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import {
   coreQueryString,
@@ -162,15 +162,15 @@ export const searchParkingLots = createServerFn({ method: 'GET' })
     // 전체 주차장을 훑는 검색이다. 한 글자나 덜 쓴 글자(ㅅ)로는 찾지 않는다
     if (core.join('').length < 2 || /[ㄱ-ㅎㅏ-ㅣ]/.test(core.join(''))) return []
 
-    const wordCondition = (w: string) => {
-      const like = `%${w}%`
-      return sql`(p.name LIKE ${like} OR p.address LIKE ${like} OR p.poi_tags LIKE ${like})`
-    }
+    // D1 의 LIKE 는 패턴이 50바이트(한글 16자)를 넘으면 실패해 instr 로 찾는다
+    const has = (column: SQL, w: string) => sql`instr(lower(${column}), lower(${w})) > 0`
+    const wordCondition = (w: string) =>
+      sql`(${has(sql`p.name`, w)} OR ${has(sql`p.address`, w)} OR ${has(sql`p.poi_tags`, w)})`
     const coreCondition = sql.join(core.map(wordCondition), sql` AND `)
     const originalCondition = sql.join(original.map(wordCondition), sql` AND `)
 
     const nameCondition = sql.join(
-      core.map((w) => sql`p.name LIKE ${`%${w}%`}`),
+      core.map((w) => has(sql`p.name`, w)),
       sql` AND `,
     )
 
