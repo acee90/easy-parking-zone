@@ -1,5 +1,6 @@
 # 운영 점검
 
+- `main`에 병합하면 Cloudflare Workers Builds가 D1 마이그레이션 적용과 배포를 자동으로 실행한다. 명령은 저장소가 아니라 Cloudflare 대시보드의 Worker 빌드 설정에 있다. 마이그레이션을 따로 적용할 필요가 없다.
 - 배포 전 `bun --bun run test`와 `bun --bun run build`를 실행한다.
 - 배포 후 지도 검색과 주차장 상세를 열어 기본정보, 저장된 요약, 리뷰를 확인한다.
 - 쉬움 점수가 리뷰 등록·삭제를 따라가지 않으면 Worker 로그에서 `score-recompute-queue` 오류와 재시도를 확인한다.
