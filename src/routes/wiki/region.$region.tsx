@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { sql } from 'drizzle-orm'
-import { ChevronRight, MapPin } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { PopularDestinations } from '@/components/near/PopularDestinations'
 import { CuratedLotLinks } from '@/components/wiki/CuratedLotLinks'
 import { RankingSection } from '@/components/wiki/RankingSection'
@@ -29,11 +29,6 @@ type RegionParkingLot = ParkingLot & {
   contentCounts: {
     reviews: number
   }
-}
-
-interface DistrictGroup {
-  name: string
-  count: number
 }
 
 const LOT_SELECT = `SELECT p.*,
@@ -83,31 +78,6 @@ async function loadRegionHub(region: ParkingRegion) {
         WHERE ${regionWhere}`,
     ),
   )) as { lot_count: number; review_count: number } | null
-
-  // 구·시·군 분류: 주소 2번째 토큰 기준. '서울특별시 강남구 …' → 강남구, '경기 성남시 …' → 성남시.
-  const districtRows = (await db.all(
-    sql.raw(
-      `SELECT
-          CASE WHEN instr(rest, ' ') > 0 THEN substr(rest, 1, instr(rest, ' ') - 1) ELSE rest END AS district,
-          COUNT(*) AS cnt
-        FROM (
-          SELECT trim(substr(p.address, instr(p.address, ' ') + 1)) AS rest
-          FROM parking_lots p
-          WHERE (${regionWhere}) AND instr(p.address, ' ') > 0
-        )
-        GROUP BY district
-        ORDER BY cnt DESC`,
-    ),
-  )) as Array<{ district: string; cnt: number }>
-
-  // 시·군·구 형태만 유지 — '서울특별시'처럼 광역명이 다시 나오는 오염 토큰 제거.
-  const districts: DistrictGroup[] = districtRows
-    .filter(
-      (row) =>
-        /[시군구]$/.test(row.district) &&
-        !region.prefixes.some((prefix) => row.district.startsWith(prefix)),
-    )
-    .map((row) => ({ name: row.district, count: Number(row.cnt) }))
 
   const easyRows = await db.all(
     sql.raw(
@@ -169,7 +139,6 @@ async function loadRegionHub(region: ParkingRegion) {
     guides,
     lotCount: Number(statsRow?.lot_count ?? 0),
     reviewCount: Number(statsRow?.review_count ?? 0),
-    districts,
     stats,
     // 이름 품질 게이트로 걸러낸 뒤 9개 (D-4) — 쿼리는 걸러질 몫까지 24개를 뽑는다
     easy: curateLots(toLots(easyRows), 9),
@@ -186,7 +155,7 @@ export const Route = createFileRoute('/wiki/region/$region')({
   head: ({ loaderData }) => {
     const label = loaderData?.label ?? ''
     const title = `${label} 주차장 난이도·요금·운영시간 비교 | 쉬운주차장`
-    const description = `${label} 지역 주차장을 구·시·군별로 나눠 보고, 초보 추천·무료 주차장을 실제 후기 기반으로 비교하세요.`
+    const description = `${label} 지역 주차장 가운데 초보 추천·무료 주차장을 실제 후기 기반으로 비교하세요.`
     return {
       meta: [
         { title },
@@ -207,7 +176,7 @@ export const Route = createFileRoute('/wiki/region/$region')({
 })
 
 function RegionHubPage() {
-  const { label, lotCount, reviewCount, destinations, guides, districts, stats, easy, free } =
+  const { label, lotCount, reviewCount, destinations, guides, stats, easy, free } =
     Route.useLoaderData()
   // head links가 SSR 직렬화되지 않아 canonical은 React 19 metadata hoisting으로 렌더.
   const canonicalUrl = buildRegionCanonical(label)
@@ -247,7 +216,6 @@ function RegionHubPage() {
             </h1>
             <Link
               to="/wiki/all"
-              search={{ region: label, page: 1 }}
               className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full border border-zinc-200 bg-white pl-3 pr-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-50 active:bg-zinc-100"
             >
               전체 목록
@@ -281,35 +249,6 @@ function RegionHubPage() {
         />
         <PopularDestinations region={label} destinations={destinations} />
         {stats && <RegionStatsSection label={label} stats={stats} />}
-
-        {districts.length > 0 && (
-          <section>
-            <div className="mb-4 px-1 space-y-1">
-              <h2 className="text-xl font-bold">구·시·군별 주차장</h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                지역을 선택하면 해당 구·시·군의 주차장 목록으로 이동합니다.
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {districts.map((district) => (
-                <Link
-                  key={district.name}
-                  to="/wiki/all"
-                  search={{ region: label, district: district.name, page: 1 }}
-                  className="flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3.5 transition-colors hover:bg-zinc-50 active:bg-zinc-100"
-                >
-                  <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
-                    <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{district.name}</span>
-                  </span>
-                  <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
-                    {district.count.toLocaleString()}곳
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-10">
           <RankingSection

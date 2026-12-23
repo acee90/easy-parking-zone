@@ -1,6 +1,12 @@
-import { createFileRoute, Link, notFound, stripSearchParams } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  redirect,
+  stripSearchParams,
+} from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
-import { type SQL, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
 import { z } from 'zod'
 import { getDb } from '@/db'
@@ -12,6 +18,7 @@ import { INDEXABLE_LOT_SQL } from '@/server/indexable-lot'
 const allLotsSearchSchema = z.object({
   // page=0/음수는 min(1) 실패 → catch(1)로 보정 (OFFSET 음수/크롤 트랩 방지)
   page: z.number().int().min(1).catch(1).optional(),
+  // 지역·구 필터는 종료했다. 기존 주소를 지역 허브로 보내기 위해서만 읽는다.
   region: z.string().optional(),
   district: z.string().optional(),
 })
@@ -20,82 +27,35 @@ const PAGE_SIZE = 100
 const PAGE_GROUP_SIZE = 10
 const SITE_BASE = 'https://easy-parking.xyz'
 
-/** 지역·페이지별 self-canonical URL. page=1은 쿼리 생략. */
-function buildAllLotsCanonical(
-  region: string | undefined,
-  district: string | undefined,
-  page: number,
-): string {
-  const params = new URLSearchParams()
-  if (region) params.set('region', region)
-  if (district) params.set('district', district)
-  if (page > 1) params.set('page', String(page))
-  const qs = params.toString()
-  return qs ? `${SITE_BASE}/wiki/all?${qs}` : `${SITE_BASE}/wiki/all`
+/** 페이지별 self-canonical URL. page=1은 쿼리 생략. */
+function buildAllLotsCanonical(page: number): string {
+  return page > 1 ? `${SITE_BASE}/wiki/all?page=${page}` : `${SITE_BASE}/wiki/all`
 }
 
-function buildAreaLabel(region: string | undefined, district: string | undefined): string | null {
-  if (region && district) return `${region} ${district}`
-  return region ?? district ?? null
+function buildAllLotsTitle(page: number): string {
+  const base = '전체 주차장 목록'
+  return `${page > 1 ? `${base} (${page}페이지)` : base} | 쉬운주차장`
 }
 
-function buildAllLotsTitle(
-  region: string | undefined,
-  district: string | undefined,
-  page: number,
-): string {
-  const area = buildAreaLabel(region, district)
-  const base = area ? `${area} 주차장 목록` : '전체 주차장 목록'
-  const paged = page > 1 ? `${base} (${page}페이지)` : base
-  return `${paged} | 쉬운주차장`
-}
-
-function buildAllLotsDescription(region: string | undefined, district: string | undefined): string {
-  const area = buildAreaLabel(region, district)
-  return area
-    ? `${area} 지역 주차장의 요금·운영시간·주차 난이도를 한 곳에서 비교하세요.`
-    : '전국 주차장의 요금·운영시간·주차 난이도를 한 곳에서 비교하세요.'
-}
+const ALL_LOTS_DESCRIPTION = '전국 주차장의 요금·운영시간·주차 난이도를 한 곳에서 비교하세요.'
 
 const fetchAllLots = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => allLotsSearchSchema.parse(data))
-  .handler(async ({ data: { page = 1, region, district } }) => {
+  .inputValidator((data: unknown) => z.object({ page: z.number().int().min(1) }).parse(data))
+  .handler(async ({ data: { page } }) => {
     const db = getDb()
     const offset = (page - 1) * PAGE_SIZE
-    // region은 지역 label('경북') 우선 해석 — 표기 혼재('경북'/'경상북도')를 prefix OR로 커버.
-    // label 매칭 실패 시 값 자체를 prefix로 취급 (기존 색인 URL 하위호환).
-    const regionDef = getRegionByLabel(region)
-    const prefixes = regionDef ? regionDef.prefixes : region ? [region] : []
 
-    // 사용자 입력은 drizzle sql 템플릿으로 파라미터 바인딩 (주입 방지 + ? 바인딩 정상화).
     // 사이트맵에 선별한 곳 외에도 이용자가 기존 목록을 계속 탐색할 수 있게 한다.
-    const conditions: SQL[] = [sql.raw(INDEXABLE_LOT_SQL)]
-    if (prefixes.length > 0) {
-      conditions.push(
-        sql`(${sql.join(
-          prefixes.map((prefix) => sql`p.address LIKE ${`${prefix}%`}`),
-          sql` OR `,
-        )})`,
-      )
-    }
-    // district는 주소 2번째 토큰(구·시·군) — 공백 경계 prefix 매칭.
-    if (district) {
-      conditions.push(sql`p.address LIKE ${`% ${district}%`}`)
-    }
-    const whereClause = sql`WHERE ${sql.join(conditions, sql` AND `)}`
-
-    const loadIds = async () => {
+    // 전체를 훑고 정렬하므로 모든 페이지가 같은 결과를 한 시간 동안 공유한다.
+    const ids = await cachedJson('wiki-all-ids-v1', 3600, async () => {
       const rows = await db.all<{ id: string }>(sql`
         SELECT p.id FROM parking_lots p
         LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-        ${whereClause}
+        WHERE ${sql.raw(INDEXABLE_LOT_SQL)}
         ORDER BY COALESCE(s.final_score, 0) DESC, p.total_spaces DESC, p.id
       `)
       return rows.map((row) => row.id)
-    }
-    // 전국 목록은 모든 페이지가 같은 정렬과 총수를 한 시간 동안 공유한다.
-    const ids =
-      region || district ? await loadIds() : await cachedJson('wiki-all-ids-v1', 3600, loadIds)
+    })
     const pageIds = ids.slice(offset, offset + PAGE_SIZE)
     const lots = await db.all<{ id: string; name: string; address: string }>(sql`
       SELECT p.id, p.name, p.address
@@ -104,20 +64,27 @@ const fetchAllLots = createServerFn({ method: 'GET' })
       ORDER BY page.key
     `)
 
-    return {
-      lots,
-      totalCount: ids.length,
-      page,
-      pageSize: PAGE_SIZE,
-      region,
-      district,
-    }
+    return { lots, totalCount: ids.length, page, pageSize: PAGE_SIZE }
   })
 
 export const Route = createFileRoute('/wiki/all')({
   validateSearch: (search) => allLotsSearchSchema.parse(search),
   search: { middlewares: [stripSearchParams<z.infer<typeof allLotsSearchSchema>>({ page: 1 })] },
-  loaderDeps: ({ search: { page, region, district } }) => ({ page, region, district }),
+  // 지역·구 필터 목록은 요청마다 주소 LIKE로 전체 테이블을 훑어 D1 읽기 한도를 소진했다.
+  // 기존 주소는 같은 지역 허브(없으면 전체 목록)로 영구 이동한다.
+  beforeLoad: ({ search: { region, district } }) => {
+    if (!region && !district) return
+    const regionDef = getRegionByLabel(region)
+    if (regionDef) {
+      throw redirect({
+        to: '/wiki/region/$region',
+        params: { region: regionDef.label },
+        statusCode: 301,
+      })
+    }
+    throw redirect({ to: '/wiki/all', search: {}, statusCode: 301 })
+  },
+  loaderDeps: ({ search: { page } }) => ({ page: page ?? 1 }),
   loader: async ({ deps }) => {
     const data = await fetchAllLots({ data: deps })
     // 범위 밖 page는 빈 목록을 200으로 돌려주는 soft 404가 되므로 명시적으로 404를 낸다.
@@ -126,27 +93,23 @@ export const Route = createFileRoute('/wiki/all')({
     return data
   },
   head: ({ loaderData }) => {
-    const region = loaderData?.region
-    const district = loaderData?.district
     const page = loaderData?.page ?? 1
-    const title = buildAllLotsTitle(region, district, page)
-    const description = buildAllLotsDescription(region, district)
-    // 전체 목록 1페이지만 색인. 지역/구 필터 목록은 /wiki/region/ 허브가 색인 대상이라 noindex,
-    // 2페이지 이상은 thin 중복 방지로 noindex.
+    const title = buildAllLotsTitle(page)
+    // 전체 목록 1페이지만 색인. 2페이지 이상은 thin 중복 방지로 noindex.
     // follow는 유지해 상세 페이지 링크는 계속 크롤되게 한다.
     const robots =
-      page > 1 || region || district
+      page > 1
         ? 'noindex, follow'
         : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
     return {
       meta: [
         { title },
-        { name: 'description', content: description },
+        { name: 'description', content: ALL_LOTS_DESCRIPTION },
         { name: 'robots', content: robots },
         { property: 'og:title', content: title },
-        { property: 'og:description', content: description },
+        { property: 'og:description', content: ALL_LOTS_DESCRIPTION },
         { property: 'og:type', content: 'website' },
-        { property: 'og:url', content: buildAllLotsCanonical(region, district, page) },
+        { property: 'og:url', content: buildAllLotsCanonical(page) },
       ],
     }
   },
@@ -154,7 +117,7 @@ export const Route = createFileRoute('/wiki/all')({
 })
 
 function AllLotsPage() {
-  const { lots, totalCount, page, pageSize, region, district } = Route.useLoaderData()
+  const { lots, totalCount, page, pageSize } = Route.useLoaderData()
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
   const groupStart = Math.floor((page - 1) / PAGE_GROUP_SIZE) * PAGE_GROUP_SIZE + 1
   const pages = Array.from(
@@ -165,9 +128,8 @@ function AllLotsPage() {
     { length: Math.ceil(totalPages / PAGE_GROUP_SIZE) },
     (_, i) => 1 + i * PAGE_GROUP_SIZE,
   )
-  const areaLabel = buildAreaLabel(region, district)
   // head links가 SSR 직렬화되지 않아 canonical은 React 19 metadata hoisting으로 렌더.
-  const canonicalUrl = buildAllLotsCanonical(region, district, page)
+  const canonicalUrl = buildAllLotsCanonical(page)
 
   return (
     <div className="min-h-screen bg-zinc-100 py-8">
@@ -175,9 +137,7 @@ function AllLotsPage() {
       <div className="mx-auto max-w-4xl px-4">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold">
-              {areaLabel ? `${areaLabel} 주차장` : '전체 주차장 목록'}
-            </h1>
+            <h1 className="text-2xl font-bold">전체 주차장 목록</h1>
             <p className="text-sm text-muted-foreground">
               총 {totalCount.toLocaleString()}개의 주차장 정보가 있습니다.
             </p>
@@ -216,7 +176,7 @@ function AllLotsPage() {
               {page > 1 && (
                 <Link
                   to="/wiki/all"
-                  search={{ region, district, page: page - 1 }}
+                  search={{ page: page - 1 }}
                   aria-label="이전 페이지"
                   className="rounded-md p-2 hover:bg-white"
                 >
@@ -236,7 +196,7 @@ function AllLotsPage() {
                   <Link
                     key={n}
                     to="/wiki/all"
-                    search={{ region, district, page: n }}
+                    search={{ page: n }}
                     aria-label={`${n}페이지`}
                     className="min-w-8 rounded-md p-2 text-sm hover:bg-white hover:underline"
                   >
@@ -247,7 +207,7 @@ function AllLotsPage() {
               {page < totalPages && (
                 <Link
                   to="/wiki/all"
-                  search={{ region, district, page: page + 1 }}
+                  search={{ page: page + 1 }}
                   aria-label="다음 페이지"
                   className="rounded-md p-2 hover:bg-white"
                 >
@@ -265,7 +225,7 @@ function AllLotsPage() {
                     <li key={start}>
                       <Link
                         to="/wiki/all"
-                        search={{ region, district, page: start }}
+                        search={{ page: start }}
                         className="inline-block py-1 text-sm text-primary hover:underline"
                       >
                         {start}–{Math.min(start + PAGE_GROUP_SIZE - 1, totalPages)}페이지
