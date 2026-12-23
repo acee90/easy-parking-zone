@@ -2,6 +2,7 @@ import { Flame, MapPin, Pencil, ThumbsUp } from 'lucide-react'
 import { useState } from 'react'
 import { FieldEditSheet } from '@/components/wiki/FieldEditSheet'
 import { DividerCell, DividerGrid } from '@/components/wiki/SectionShell'
+import { getEvidencedScore } from '@/lib/geo-utils'
 import { DEFAULT_FIELD_SOURCES, type FieldGroup, type FieldSources } from '@/lib/lot-field-groups'
 import { formatTimeRange, pricingLabel } from '@/lib/parking-display'
 import { estimateFee, isAllDayFree } from '@/lib/parking-fee'
@@ -191,9 +192,8 @@ function buildKpis(lot: ParkingLot, realReviewCount: number): Kpi[] {
   // ⚠️ 리뷰가 1~2건일 땐 prior(PRIOR_C=2.5)에 끌려 이용자 별점과 0.5 이상 벌어질 수 있다
   //    (로컬 실측 2026-09-04: 실리뷰 1건 lot 10곳 중 9곳, 평균 차 0.88). 캡션에 구성을
   //    밝혀 두는 이유다. PRIOR_C 조정은 시뮬레이션 후 별도 결정 — scoring-recompute.design.md §10.
-  const { score, reliability } = lot.difficulty
-  const hasSignal = score !== null && (reliability === 'confirmed' || reliability === 'estimated')
-  if (hasSignal) {
+  const score = getEvidencedScore(lot.difficulty)
+  if (score !== null) {
     const basis = [
       realReviewCount > 0 ? `이용자 ${realReviewCount.toLocaleString()}명` : null,
     ].filter((s): s is string => s !== null)
@@ -244,7 +244,7 @@ export function LotHeroSection({
     }
   }
   const feeLabel = pricingLabel(guide?.pricing ?? lot.pricing)
-  const score = lot.difficulty.score
+  const score = getEvidencedScore(lot.difficulty)
   // 크롤러가 문자열 `'null'` 을 써 넣은 행이 681곳 있다 (2026-09-10 리모트 실측).
   // 그대로 두면 「혜택 null」 이 나온다 — 운영시간 컬럼과 같은 계열의 값이다.
   const perkText = lot.notes?.trim()

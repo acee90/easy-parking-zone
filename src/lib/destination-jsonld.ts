@@ -5,6 +5,7 @@
  * AggregateRating 은 내보내지 않는다 — 목적지에 대한 평점을 우리는 갖고 있지 않다.
  */
 import type { Destination, DestinationLot } from '@/types/parking'
+import { getEvidencedScore } from './geo-utils'
 import { getDestinationOgImageUrl } from './og-image'
 import { getParkingCanonicalUrl } from './parking-jsonld'
 
@@ -27,7 +28,8 @@ export function buildDestinationTitle(dest: Destination, easyCount: number): str
 
 export function buildDestinationDescription(dest: Destination, lots: DestinationLot[]): string {
   const nearest = lots[0]
-  const head = `${dest.name} 반경 1km 주차장 ${dest.lotCount}곳의 요금·면수·난이도 비교.`
+  const hasScore = lots.some((dl) => getEvidencedScore(dl.lot.difficulty) !== null)
+  const head = `${dest.name} 반경 1km 주차장 ${dest.lotCount}곳의 요금·면수${hasScore ? '·난이도' : ''} 비교.`
   const near = nearest ? ` 가장 가까운 곳은 ${nearest.lot.name}(직선 ${nearest.distanceM}m).` : ''
   const free = dest.freeCount > 0 ? ` 무료 ${dest.freeCount}곳.` : ''
   return `${head}${near}${free}`

@@ -10,6 +10,7 @@ import { LotHeroSection } from '@/components/wiki/LotHeroSection'
 import { LotLocationSection } from '@/components/wiki/LotLocationSection'
 import { NearbyPlacesSection } from '@/components/wiki/NearbyPlacesSection'
 import { RelatedParkingLotsSection } from '@/components/wiki/RelatedParkingLotsSection'
+import { StoredDifficultyNotesSection } from '@/components/wiki/StoredDifficultyNotesSection'
 import { VerifiedParkingGuideSection } from '@/components/wiki/VerifiedParkingGuideSection'
 import { DEFAULT_FIELD_SOURCES, stripUnverifiedEdits } from '@/lib/lot-field-groups'
 import {
@@ -21,6 +22,7 @@ import {
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { getParkingVisitCheck } from '@/lib/parking-visit-checks'
 import { makeParkingSlug } from '@/lib/slug'
+import { getStoredDifficultyNotes } from '@/lib/stored-difficulty-notes'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 
 const parentRoute = getRouteApi('/wiki/$slug')
@@ -37,6 +39,8 @@ function WikiDetailPage() {
   const verifiedGuide = getVerifiedParkingGuide(lot.id)
   const visitCheck = getParkingVisitCheck(lot.id)
   const summary = verifiedGuide ? undefined : lot.aiSummary
+  // 공식 안내 페이지는 저장된 요약을 통째로 싣지 않고 난이도 문장만 따로 보여 준다
+  const difficultyNotes = verifiedGuide ? getStoredDifficultyNotes(lot) : null
   const pricingTip = verifiedGuide ? undefined : lot.aiTipPricing
   const slug = makeParkingSlug(lot.name, lot.id)
   // TanStack Start head API의 links/scripts가 SSR HTML에 직렬화 안 되어
@@ -151,6 +155,8 @@ function WikiDetailPage() {
               리뷰가 0건이면 빈 리뷰·작성 폼보다 기본 정보·시간별 요금표·위치를 먼저 보여준다. */}
 
           {verifiedGuide && <VerifiedParkingGuideSection guide={verifiedGuide} />}
+
+          {difficultyNotes && <StoredDifficultyNotesSection notes={difficultyNotes} />}
 
           {visitCheck && (
             <section aria-labelledby="visit-check-title">

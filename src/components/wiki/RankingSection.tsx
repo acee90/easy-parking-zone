@@ -6,7 +6,7 @@ import {
   CarouselProvider,
   CarouselSlide,
 } from '@/components/parking-reputation/Carousel'
-import { getDifficultyColor } from '@/lib/geo-utils'
+import { getDifficultyColor, getEvidencedScore } from '@/lib/geo-utils'
 import { pricingLabel } from '@/lib/parking-display'
 import { makeParkingSlug } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
@@ -89,7 +89,7 @@ export function RankingSection({
 
 function RankingCard({ lot }: { lot: RankingLot }) {
   const feeLabel = pricingLabel(getVerifiedParkingGuide(lot.id)?.pricing ?? lot.pricing)
-  const score = lot.difficulty.score
+  const score = getEvidencedScore(lot.difficulty)
   const counts = lot.contentCounts
 
   return (
@@ -99,9 +99,9 @@ function RankingCard({ lot }: { lot: RankingLot }) {
       className="group flex h-full w-full flex-col gap-1.5 rounded-2xl bg-white p-5 transition-transform duration-200 active:scale-[0.99]"
     >
       <div className="flex items-center gap-2">
-        <div
-          className={`size-3 shrink-0 rounded-full ${getDifficultyColor(lot.difficulty.score)}`}
-        />
+        {score !== null && (
+          <div className={`size-3 shrink-0 rounded-full ${getDifficultyColor(score)}`} />
+        )}
         <h3 className="line-clamp-1 text-lg font-bold tracking-tight transition-colors group-hover:text-primary">
           {lot.name}
         </h3>
@@ -116,7 +116,7 @@ function RankingCard({ lot }: { lot: RankingLot }) {
         <div className="min-w-0 space-y-1">
           <span className="flex items-center gap-1 text-base font-bold text-zinc-900">
             <span className="text-xs font-medium text-muted-foreground">쉬움</span>
-            <span className="tabular-nums">{score === null ? '-' : score.toFixed(1)}</span>
+            <span className="tabular-nums">{score === null ? '—' : score.toFixed(1)}</span>
           </span>
           {counts && counts.reviews > 0 && (
             <span className="flex flex-wrap gap-x-2 text-xs font-medium text-muted-foreground">
@@ -156,9 +156,6 @@ function RankingList({
           <span className="w-5 shrink-0 text-right text-sm font-medium text-muted-foreground">
             {startIndex + i + 1}
           </span>
-          <div
-            className={`size-2.5 shrink-0 rounded-full ${getDifficultyColor(lot.difficulty.score)}`}
-          />
           <div className="min-w-0 flex-1">
             <div className="truncate text-base font-semibold">{lot.name}</div>
           </div>
@@ -171,15 +168,20 @@ function RankingList({
 }
 
 function LotEvidence({ lot }: { lot: RankingLot }) {
-  const score = lot.difficulty.score
+  const score = getEvidencedScore(lot.difficulty)
   const counts = lot.contentCounts
   const totalSources = counts?.reviews ?? 0
+  // 후기가 없는 줄은 점수 자리를 비워 이름이 넓게 보이게 한다
+  if (score === null && totalSources === 0) return null
 
   return (
-    <div className="flex w-[6.5rem] shrink-0 items-center justify-end gap-3 text-sm font-semibold text-muted-foreground">
-      <span className="flex w-12 items-center gap-1.5">
+    <div className="flex shrink-0 items-center justify-end gap-3 text-sm font-semibold text-muted-foreground">
+      <span className="flex items-center gap-1.5">
+        {score !== null && (
+          <span className={`size-2.5 shrink-0 rounded-full ${getDifficultyColor(score)}`} />
+        )}
         <span className="text-xs font-medium">쉬움</span>
-        <span className="tabular-nums">{score === null ? '-' : score.toFixed(1)}</span>
+        <span className="tabular-nums">{score === null ? '—' : score.toFixed(1)}</span>
       </span>
       <span className="flex w-10 items-center gap-1.5 font-medium">
         {counts && totalSources > 0 && (
