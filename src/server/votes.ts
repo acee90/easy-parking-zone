@@ -2,23 +2,13 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
 import { and, eq, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
-import { createAuth } from '@/lib/auth'
 import {
   buildAnonCookieValue,
   generateAnonId,
   getAnonIdFromRequest,
   resolveVoterId,
 } from '@/lib/vote-utils'
-
-async function getSessionUserId(request: Request): Promise<string | null> {
-  try {
-    const auth = createAuth()
-    const session = await auth.api.getSession({ headers: request.headers })
-    return session?.user?.id ?? null
-  } catch {
-    return null
-  }
-}
+import { getSessionUserId } from '@/server/session'
 
 /** 익명 ID가 없으면 생성하고 HttpOnly 쿠키로 설정 */
 function ensureAnonId(request: Request): string {

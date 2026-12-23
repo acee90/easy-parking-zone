@@ -12,10 +12,11 @@ import {
   parseKakaoPlaces,
 } from '@/lib/search-query'
 import { cachedJson } from '@/server/cache-json'
-import { mergeFieldEdits } from '@/server/field-edits-merge'
+import { loadActiveFieldEdits, mergeFieldEdits } from '@/server/field-edits-merge'
+import { latBandSql } from '@/server/geo-sql'
 import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
 import { checkRateLimit } from '@/server/rate-limit'
-import type { MapBounds, NearbyPlaceInfo, ParkingFilters, ParkingLot, Place } from '@/types/parking'
+import type { NearbyPlaceInfo, ParkingFilters, ParkingLot, Place } from '@/types/parking'
 import { buildFilterClauses, type ParkingLotRow, rowToParkingLot } from './transforms'
 
 /** 사이트 전체 통계 (1시간 Cache API 캐싱) */
@@ -65,37 +66,6 @@ export const fetchSiteStats = createServerFn({ method: 'GET' }).handler(
   },
 )
 
-/** bounds 내 주차장 목록 조회 — 동적 WHERE + JOIN이 복잡하여 raw SQL 유지 */
-export const fetchParkingLots = createServerFn({ method: 'GET' })
-  .inputValidator(
-    (
-      input: MapBounds & { limit?: number; filters?: ParkingFilters },
-    ): MapBounds & { limit?: number; filters?: ParkingFilters } => input,
-  )
-  .handler(async ({ data }) => {
-    const db = getDb()
-    const limit = data.limit ?? 200
-    const { where } = buildFilterClauses(data.filters)
-
-    const rows = await db.all(
-      sql.raw(
-        `SELECT p.*,
-          s.final_score as avg_score,
-          COALESCE(s.review_count, 0) as review_count,
-          s.reliability,
-          p.verified_source
-        FROM parking_lots p
-        LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-        WHERE p.lat BETWEEN ${data.south} AND ${data.north}
-          AND p.lng BETWEEN ${data.west} AND ${data.east}${where}
-        LIMIT ${limit}`,
-      ),
-    )
-
-    return (rows as unknown as ParkingLotRow[]).map(rowToParkingLot)
-  })
-
-/** 전체 주차장 경량 데이터 (SuperCluster용, CDN 캐시) */
 const LOT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 const MAX_NEAREST_IDS = 600
 
@@ -148,7 +118,7 @@ export const fetchParkingLotsByIds = createServerFn({ method: 'POST' })
     return (rows as unknown as ParkingLotRow[]).map(rowToParkingLot)
   })
 
-/** 이름/주소 LIKE 검색 — raw SQL (동적 WHERE + JOIN) */
+/** 이름·주소·주변 장소 검색 — raw SQL (동적 WHERE + JOIN) */
 export const searchParkingLots = createServerFn({ method: 'GET' })
   .inputValidator((input: { query: string }): { query: string } => {
     if (typeof input.query !== 'string' || input.query.length > 100)
@@ -162,37 +132,45 @@ export const searchParkingLots = createServerFn({ method: 'GET' })
     // 전체 주차장을 훑는 검색이다. 한 글자나 덜 쓴 글자(ㅅ)로는 찾지 않는다
     if (core.join('').length < 2 || /[ㄱ-ㅎㅏ-ㅣ]/.test(core.join(''))) return []
 
-    // D1 의 LIKE 는 패턴이 50바이트(한글 16자)를 넘으면 실패해 instr 로 찾는다
-    const has = (column: SQL, w: string) => sql`instr(lower(${column}), lower(${w})) > 0`
-    const wordCondition = (w: string) =>
-      sql`(${has(sql`p.name`, w)} OR ${has(sql`p.address`, w)} OR ${has(sql`p.poi_tags`, w)})`
-    const coreCondition = sql.join(core.map(wordCondition), sql` AND `)
-    const originalCondition = sql.join(original.map(wordCondition), sql` AND `)
-
-    const nameCondition = sql.join(
-      core.map((w) => has(sql`p.name`, w)),
-      sql` AND `,
+    // 부분 문자열 검색이라 인덱스를 못 타고 전체를 훑는다. 같은 검색어는 한 시간 결과를 공유한다.
+    return cachedJson(`lot-search-v2/${encodeURIComponent(original.join(' '))}`, 3600, () =>
+      loadLotSearch(original, core),
     )
+  })
 
-    const key = [original, core].map((words) => encodeURIComponent(words.join(' '))).join('/')
-    return cachedJson(`lot-search-v1/${key}`, 3600, async () => {
-      // core 조건은 original 조건보다 느슨하므로(original ⊆ core) 기존 결과는 그대로 살아남고,
-      // 원본 검색어까지 만족하는 행, 그중에서도 이름에 검색어가 있는 행이 앞에 온다
-      const rows = await getDb().all(
-        sql`SELECT p.*,
+async function loadLotSearch(original: string[], core: string[]): Promise<ParkingLot[]> {
+  // D1 의 LIKE 는 패턴이 50바이트(한글 16자)를 넘으면 실패해 instr 로 찾는다
+  const has = (column: SQL, w: string) => sql`instr(lower(${column}), lower(${w})) > 0`
+  const wordCondition = (w: string) =>
+    sql`(${has(sql`p.name`, w)} OR ${has(sql`p.address`, w)} OR ${has(sql`p.poi_tags`, w)})`
+  const coreCondition = sql.join(core.map(wordCondition), sql` AND `)
+  const originalCondition = sql.join(original.map(wordCondition), sql` AND `)
+
+  // core 조건은 original 조건보다 느슨하므로(original ⊆ core) 기존 결과는
+  // 그대로 살아남고, 원본 검색어까지 만족하는 행이 앞에 온다.
+  // 둘이 같으면 모든 행이 동순위라 정렬을 빼서 상한을 채우는 즉시 멈추게 한다.
+  const orderBy =
+    core.join(' ') === original.join(' ')
+      ? sql``
+      : sql`ORDER BY CASE WHEN ${originalCondition} THEN 0 ELSE 1 END`
+  const rows = await getDb().all(
+    sql`SELECT p.*,
           s.final_score as avg_score,
           COALESCE(s.review_count, 0) as review_count,
           s.reliability
         FROM parking_lots p
         LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
         WHERE ${coreCondition}
-        ORDER BY CASE WHEN ${originalCondition} THEN 0 ELSE 1 END,
-          CASE WHEN ${nameCondition} THEN 0 ELSE 1 END
+        ${orderBy}
         LIMIT ${LOT_SEARCH_LIMIT}`,
-      )
-      return (rows as unknown as ParkingLotRow[]).map(rowToParkingLot)
-    })
-  })
+  )
+
+  // 이름에 검색어가 있는 곳을 앞에 둔다. SQL 에서 정렬하면 늘 전체를 훑으므로 받은 뒤에 한다
+  const named = (lot: ParkingLot) =>
+    core.every((w) => lot.name.toLowerCase().includes(w.toLowerCase()))
+  const lots = (rows as unknown as ParkingLotRow[]).map(rowToParkingLot)
+  return [...lots.filter(named), ...lots.filter((lot) => !named(lot))]
+}
 
 /** 단일 주차장 상세 조회 (위키 페이지용) */
 /**
@@ -232,8 +210,10 @@ export const fetchParkingDetail = createServerFn({ method: 'GET' })
     await checkRateLimit(env.RATE_LIMITER_DETAIL, request)
 
     const db = getDb()
-    const rows = await db.all(
-      sql`SELECT p.*,
+    // 제보는 lot id 만 있으면 읽을 수 있어 원본과 나란히 부른다
+    const [rows, edits] = await Promise.all([
+      db.all(
+        sql`SELECT p.*,
           s.final_score as avg_score,
           COALESCE(s.review_count, 0) as review_count,
           s.reliability,
@@ -245,13 +225,15 @@ export const fetchParkingDetail = createServerFn({ method: 'GET' })
         FROM parking_lots p
         LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
         WHERE p.id = ${data.id}`,
-    )
+      ),
+      loadActiveFieldEdits(data.id),
+    ])
     if (rows.length === 0) return null
     const base = rowToParkingLot(rows[0] as unknown as ParkingLotRow)
 
     // 유저 제보를 원본 위에 얹는다. 어느 칸이 제보값인지는 `fieldSources` 가 말한다 —
     // 배지·구조화 데이터·색인 판정이 모두 그걸 보고 갈린다
-    const { lot, fieldSources } = await mergeFieldEdits(base)
+    const { lot, fieldSources } = mergeFieldEdits(base, edits)
     return { ...lot, fieldSources }
   })
 
@@ -316,31 +298,46 @@ export const fetchRelatedParkingLots = createServerFn({ method: 'GET' })
     },
   )
   .handler(async ({ data }) => {
-    const db = getDb()
-    const lim = data.limit ?? 8
-    const delta = 0.04 // 대략 4km 내외 후보
-    const south = data.lat - delta
-    const north = data.lat + delta
-    const west = data.lng - delta
-    const east = data.lng + delta
-    const rows = await db.all(
-      sql`SELECT p.*,
+    const limit = data.limit ?? 8
+    // 도심은 약 1km 안에서 자리가 다 찬다. 원 안에서 limit 건을 찾았으면 더 넓혀도 결과가 같다.
+    const near = await loadLotsAround(data, RELATED_NEAR_DELTA, limit)
+    const farthest = near[limit - 1]
+    const isComplete =
+      farthest !== undefined &&
+      (farthest.lat - data.lat) ** 2 + (farthest.lng - data.lng) ** 2 <= RELATED_NEAR_DELTA ** 2
+    const rows = isComplete ? near : await loadLotsAround(data, RELATED_FAR_DELTA, limit)
+
+    return rows.map(rowToParkingLot)
+  })
+
+const RELATED_NEAR_DELTA = 0.01
+const RELATED_FAR_DELTA = 0.04 // 대략 4km 내외 후보
+
+async function loadLotsAround(
+  { lat, lng, excludeId }: { lat: number; lng: number; excludeId: string },
+  delta: number,
+  limit: number,
+): Promise<ParkingLotRow[]> {
+  const south = lat - delta
+  const north = lat + delta
+  const rows = await getDb().all(
+    sql`SELECT p.*,
           s.final_score as avg_score,
           COALESCE(s.review_count, 0) as review_count,
           s.reliability
         FROM parking_lots p
         LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-        WHERE p.id != ${data.excludeId}
+        WHERE p.id != ${excludeId}
+          AND ${sql.raw(latBandSql('p.lat', south, north))}
           AND p.lat BETWEEN ${south} AND ${north}
-          AND p.lng BETWEEN ${west} AND ${east}
+          AND p.lng BETWEEN ${lng - delta} AND ${lng + delta}
         ORDER BY
-          ((p.lat - ${data.lat}) * (p.lat - ${data.lat}) + (p.lng - ${data.lng}) * (p.lng - ${data.lng})) ASC,
+          ((p.lat - ${lat}) * (p.lat - ${lat}) + (p.lng - ${lng}) * (p.lng - ${lng})) ASC,
           COALESCE(s.review_count, 0) DESC
-        LIMIT ${lim}`,
-    )
-
-    return (rows as unknown as ParkingLotRow[]).map(rowToParkingLot)
-  })
+        LIMIT ${limit}`,
+  )
+  return rows as unknown as ParkingLotRow[]
+}
 
 export const fetchTabCounts = createServerFn({ method: 'GET' })
   .inputValidator((input: { parkingLotId: string }) => input)
@@ -405,32 +402,27 @@ export const fetchGuideList = createServerFn({ method: 'GET' }).handler(() =>
 
 async function loadGuideList() {
   const { REGIONS } = await import('@/lib/regions')
-  const db = getDb()
 
-  const results = await Promise.all(
-    REGIONS.map(async (region) => {
-      const row = (await db.get(
-        sql.raw(
-          `SELECT COUNT(*) as total,
-            SUM(CASE WHEN ${ALL_DAY_FREE_SQL} THEN 1 ELSE 0 END) as free_count,
-            ROUND(AVG(CASE WHEN total_spaces > 0 THEN total_spaces END), 0) as avg_spaces
-          FROM parking_lots p
-          WHERE address LIKE '${region.prefix}%' OR address LIKE '%${region.prefix}%'`,
-        ),
-      )) as { total: number; free_count: number; avg_spaces: number | null }
+  // 지역마다 따로 세면 전체 테이블을 16번 훑는다. 한 번 훑으며 지역별 칸에 나눠 센다.
+  // prefix는 REGIONS 상수라 sql.raw 안전.
+  const columns = REGIONS.map(({ prefix }, i) => {
+    const inRegion = `address LIKE '%${prefix}%'`
+    return `SUM(${inRegion}) AS total_${i},
+      SUM(${inRegion} AND ${ALL_DAY_FREE_SQL}) AS free_${i},
+      ROUND(AVG(CASE WHEN ${inRegion} AND total_spaces > 0 THEN total_spaces END), 0) AS spaces_${i}`
+  })
+  const row = (await getDb().get(
+    sql.raw(`SELECT ${columns.join(',\n')} FROM parking_lots p`),
+  )) as Record<string, number | null> | null
 
-      return {
-        slug: region.slug,
-        name: region.name,
-        province: region.province,
-        total: row?.total ?? 0,
-        freeCount: row?.free_count ?? 0,
-        avgSpaces: row?.avg_spaces ?? 0,
-      }
-    }),
-  )
-
-  return results.filter((r) => r.total > 0)
+  return REGIONS.map((region, i) => ({
+    slug: region.slug,
+    name: region.name,
+    province: region.province,
+    total: row?.[`total_${i}`] ?? 0,
+    freeCount: row?.[`free_${i}`] ?? 0,
+    avgSpaces: row?.[`spaces_${i}`] ?? 0,
+  })).filter((r) => r.total > 0)
 }
 
 /** 지역 가이드 상세: 초보추천/무료/넓은 주차장 + 관광 스팟 */

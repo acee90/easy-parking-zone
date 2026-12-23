@@ -2,21 +2,11 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { and, count, eq, gt, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
-import { createAuth } from '@/lib/auth'
 import { enqueueScoreRecompute } from '@/server/queues/score-recompute'
 import { getClientIP } from '@/server/rate-limit'
+import { getSessionUserId } from '@/server/session'
 import type { UserReview } from '@/types/parking'
 import { type ReviewRow, rowToReview, validateScore } from './transforms'
-
-async function getSessionUserId(request: Request): Promise<string | null> {
-  try {
-    const auth = createAuth()
-    const session = await auth.api.getSession({ headers: request.headers })
-    return session?.user?.id ?? null
-  } catch {
-    return null
-  }
-}
 
 async function hashIP(ip: string): Promise<string> {
   const data = new TextEncoder().encode(ip)
@@ -35,11 +25,10 @@ export const fetchUserReviews = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<UserReview[]> => {
     const request = getRequest()
     const db = getDb()
-    const currentUserId = request ? await getSessionUserId(request) : null
     const limit = data.limit ?? 20
 
     // LEFT JOIN user 테이블은 Drizzle에서 raw SQL로 유지 (better-auth 테이블)
-    const rows = await db
+    const rowsQuery = db
       .select({
         id: schema.userReviews.id,
         user_id: schema.userReviews.userId,
@@ -67,6 +56,11 @@ export const fetchUserReviews = createServerFn({ method: 'GET' })
       )
       .orderBy(sql`${schema.userReviews.createdAt} DESC`)
       .limit(limit)
+
+    const [currentUserId, rows] = await Promise.all([
+      request ? getSessionUserId(request) : null,
+      rowsQuery,
+    ])
 
     return rows.map((row) => rowToReview(row as ReviewRow, currentUserId))
   })
@@ -169,20 +163,12 @@ export const deleteReview = createServerFn({ method: 'POST' })
     if (!userId) throw new Error('로그인 필요')
 
     const db = getDb()
-    const review = await db
-      .select({
-        userId: schema.userReviews.userId,
-        parkingLotId: schema.userReviews.parkingLotId,
-      })
-      .from(schema.userReviews)
-      .where(eq(schema.userReviews.id, data.reviewId))
-      .get()
+    const [review] = await db
+      .delete(schema.userReviews)
+      .where(and(eq(schema.userReviews.id, data.reviewId), eq(schema.userReviews.userId, userId)))
+      .returning({ parkingLotId: schema.userReviews.parkingLotId })
 
-    if (!review || review.userId !== userId) {
-      throw new Error('본인 리뷰만 삭제 가능')
-    }
-
-    await db.delete(schema.userReviews).where(eq(schema.userReviews.id, data.reviewId))
+    if (!review) throw new Error('본인 리뷰만 삭제 가능')
 
     await enqueueScoreRecompute({
       lotId: review.parkingLotId,
