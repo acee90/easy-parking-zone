@@ -1,9 +1,9 @@
-import { useLocation, useNavigate, useRouter } from '@tanstack/react-router'
+import { useHydrated, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { DestinationLotRow } from '@/components/near/DestinationLotRow'
 import { DestinationMap } from '@/components/near/DestinationMap'
-import { isConfirmedFree, isUnconfirmedFree } from '@/lib/free-parking'
+import { isConfirmedFree, isUnconfirmedFree, usageRestriction } from '@/lib/free-parking'
 import { getEvidencedScore } from '@/lib/geo-utils'
 import { hourlyFee, isStreetParking } from '@/lib/near/hourly-fee'
 import type { Destination, DestinationLot } from '@/types/parking'
@@ -90,25 +90,31 @@ function Chip({
 function useSelectedLot() {
   const navigate = useNavigate()
   const router = useRouter()
-  const historyLotId = useLocation({ select: (l) => l.state.nearLotId ?? null })
-  // 새로고침해도 방문 기록의 값은 남는다. 서버가 그린 화면과 어긋나지 않게 첫 렌더 뒤에 옮긴다
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  useEffect(() => setSelectedId(historyLotId), [historyLotId])
+  const [pathname] = useState(() => router.state.location.pathname)
+  // 다른 화면으로 떠나는 중에는 주소가 먼저 바뀐다. 그때 요약을 치우면 보고 있던 목록이 밀린다
+  const historyLotId = useLocation({
+    select: (l) => (l.pathname === pathname ? (l.state.nearLotId ?? null) : undefined),
+  })
+  // 새로고침해도 방문 기록의 값은 남는다. 서버가 그린 화면과 어긋나지 않게 그때만 첫 렌더 뒤에 옮긴다.
+  // 상세페이지에서 돌아올 때는 처음부터 그려야 스크롤 위치가 맞는다
+  const hydrated = useHydrated()
+  const [selectedId, setSelectedId] = useState(hydrated ? (historyLotId ?? null) : null)
+  useEffect(() => {
+    if (historyLotId !== undefined) setSelectedId(historyLotId)
+  }, [historyLotId])
 
-  const select = useCallback(
-    (id: string) => {
-      if (id === historyLotId) return
-      navigate({
-        to: '.',
-        search: true,
-        hash: true,
-        state: (prev) => ({ ...prev, nearLotId: id }),
-        replace: historyLotId !== null,
-        resetScroll: false,
-      })
-    },
-    [navigate, historyLotId],
-  )
+  const select = (id: string) => {
+    if (id === historyLotId) return
+    // resetScroll: false 를 쓰지 않는다. 주소가 같아 어차피 움직이지 않고, 쓰면 다음 뒤로가기의 스크롤 복원까지 꺼진다
+    navigate({
+      to: '.',
+      search: true,
+      hash: true,
+      hashScrollIntoView: false,
+      state: (prev) => ({ ...prev, nearLotId: id }),
+      replace: Boolean(historyLotId),
+    })
+  }
   return { selectedId, select, close: () => router.history.back() }
 }
 
@@ -145,12 +151,15 @@ export function DestinationLotList({
     [lots, sort, offStreetOnly, freeOnly],
   )
   const visible = expanded ? shown : shown.slice(0, INITIAL_ROWS)
-  const selected = lots.find(({ lot }) => lot.id === selectedId)
+  // 거르기로 빠진 곳은 핀과 함께 요약도 감춘다
+  const selected = shown.find(({ lot }) => lot.id === selectedId)
 
   const streetCount = lots.filter(({ lot }) => isStreetParking(lot)).length
   const freeCount = lots.filter(({ lot }) => isConfirmedFree(lot)).length
   const anyScore = lots.some(({ lot }) => getEvidencedScore(lot.difficulty) !== null)
-  const unknownCount = lots.filter(({ lot }) => hourlyFee(lot).fee === null).length
+  const unknownCount = lots.filter(
+    ({ lot }) => hourlyFee(lot).fee === null && !usageRestriction(lot),
+  ).length
   const unconfirmedCount = lots.filter(({ lot }) => isUnconfirmedFree(lot)).length
 
   return (
@@ -158,8 +167,15 @@ export function DestinationLotList({
       <h2 className="sr-only">{place.name} 주변 주차장 비교</h2>
       <DestinationMap place={place} lots={shown} selectedId={selectedId} onSelect={select} />
 
+      {/* 읽어 주는 영역은 미리 있어야 바뀐 내용을 읽는다 */}
+      <p role="status" className="sr-only">
+        {selected && `${selected.lot.name} 선택됨. ${hourlyFee(selected.lot).text}`}
+      </p>
       {selected && (
-        <div role="status" className="flex items-start gap-1 border-b border-zinc-100">
+        <section
+          aria-label="지도에서 고른 주차장"
+          className="-mt-2 flex items-start gap-1 border-b border-zinc-100"
+        >
           <div className="min-w-0 flex-1">
             <DestinationLotRow dl={selected} />
           </div>
@@ -171,7 +187,7 @@ export function DestinationLotList({
           >
             <X className="size-5" />
           </button>
-        </div>
+        </section>
       )}
 
       <div className="flex flex-wrap gap-1.5">

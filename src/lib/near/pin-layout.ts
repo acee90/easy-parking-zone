@@ -57,11 +57,22 @@ export function pickLabeledPins(
   pins: PinInput[],
   zoom: number,
   reserved: { lat: number; lng: number; label: string }[] = [],
+  /** 단추가 덮는 자리. 첫 reserved(지도 가운데)에서 잰 px */
+  blocked?: Rect,
 ): Set<string> {
   const placed = reserved.map((r) => {
     const { x, y } = toPixel(r.lat, r.lng, zoom)
     return rectOf(x, y, pinWidth(r.label))
   })
+  if (blocked && reserved[0]) {
+    const c = toPixel(reserved[0].lat, reserved[0].lng, zoom)
+    placed.push({
+      left: c.x + blocked.left,
+      right: c.x + blocked.right,
+      top: c.y + blocked.top,
+      bottom: c.y + blocked.bottom,
+    })
+  }
   const labeled = new Set<string>()
   for (const pin of pins) {
     if (!pin.label) continue

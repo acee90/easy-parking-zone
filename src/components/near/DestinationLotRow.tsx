@@ -28,7 +28,7 @@ export function DestinationLotRow({ dl }: { dl: DestinationLot }) {
       className="group flex min-h-11 flex-col gap-0.5 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex items-start justify-between gap-3">
-        <span className="line-clamp-2 min-w-0 text-[17px] font-bold leading-[1.4] break-keep text-ink group-hover:text-primary">
+        <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-[17px] font-bold leading-[1.4] break-keep text-ink group-hover:text-primary">
           {lot.name}
         </span>
         {fee !== null ? (

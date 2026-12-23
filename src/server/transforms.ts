@@ -87,7 +87,8 @@ export function rowToParkingLot(row: ParkingLotRow): ParkingLot {
   const score = row.avg_score ?? null
   return {
     id: row.id,
-    name: row.name,
+    // 수집 원본 몇 곳의 이름에 &amp; 가 글자 그대로 들어 있다
+    name: row.name.replaceAll('&amp;', '&'),
     type: row.type,
     address: row.address,
     lat: row.lat,

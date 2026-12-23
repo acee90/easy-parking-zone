@@ -34,7 +34,7 @@ export function estimateFee(pricing: Pricing, minutes: number): number | null {
     return isAllDayFree(pricing) ? 0 : null
   }
 
-  const { baseTime, baseFee, extraTime, extraFee, dailyMax } = pricing
+  const { baseTime, baseFee, extraTime, extraFee } = pricing
   // 경계(transforms.ts)에서 걸러지지만, 다른 경로로 들어온 값도 여기서 막는다.
   // 숫자가 아닌 값이 새면 `baseFee + units * extraFee` 가 문자열 연결이 된다.
   if (!Number.isFinite(baseTime) || !Number.isFinite(baseFee)) return null
@@ -42,19 +42,25 @@ export function estimateFee(pricing: Pricing, minutes: number): number | null {
   // 기본 구간 자체가 없으면 판단 불가
   if (baseTime <= 0) return null
 
-  if (minutes <= baseTime) return capDaily(baseFee, dailyMax)
+  if (minutes <= baseTime) return baseFee
 
   // 기본 시간을 넘겼는데 추가 요금 정보가 없다 → 계산 불가 (0원으로 처리하면 거짓말이 된다)
   if (!Number.isFinite(extraTime) || !Number.isFinite(extraFee)) return null
   if (extraTime <= 0 || extraFee <= 0) return null
 
   const units = Math.ceil((minutes - baseTime) / extraTime)
-  return capDaily(baseFee + units * extraFee, dailyMax)
+  const fee = baseFee + units * extraFee
+  const dailyMax = validDailyMax(pricing)
+  return dailyMax === null ? fee : Math.min(fee, dailyMax)
 }
 
-function capDaily(fee: number, dailyMax: number | undefined): number {
-  if (dailyMax && dailyMax > 0) return Math.min(fee, dailyMax)
-  return fee
+/** 믿을 수 있는 1일 최대요금. 기본요금보다 적거나 99,999처럼 9로만 채운 값은 원본의 빈칸 표시라 버린다 */
+export function validDailyMax(pricing: Pick<Pricing, 'baseFee' | 'dailyMax'>): number | null {
+  const { baseFee, dailyMax } = pricing
+  if (!dailyMax || dailyMax <= 0 || dailyMax < baseFee || /^9{5,}$/.test(String(dailyMax))) {
+    return null
+  }
+  return dailyMax
 }
 
 /** 이 주차장에서 요금 계산기를 켤 수 있는가 */

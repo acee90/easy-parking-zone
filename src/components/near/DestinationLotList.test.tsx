@@ -8,8 +8,10 @@ import { DestinationLotList, sortLots } from './DestinationLotList'
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
   useNavigate: () => navigate,
-  useRouter: () => ({ history: { back } }),
-  useLocation: () => historyLotId.current,
+  useHydrated: () => true,
+  useRouter: () => ({ history: { back }, state: { location: { pathname: '/near/a' } } }),
+  useLocation: ({ select }: { select: (l: object) => unknown }) =>
+    select({ pathname: pathname.current, state: { nearLotId: historyLotId.current ?? undefined } }),
 }))
 vi.mock('./DestinationMap', () => ({
   DestinationMap: ({
@@ -28,16 +30,18 @@ vi.mock('./DestinationMap', () => ({
     </div>
   ),
 }))
-const { navigate, back, historyLotId } = vi.hoisted(() => ({
+const { navigate, back, historyLotId, pathname } = vi.hoisted(() => ({
   navigate: vi.fn(),
   back: vi.fn(),
   historyLotId: { current: null as string | null },
+  pathname: { current: '/near/a' },
 }))
 // 화면 상태를 목적지별로 기억하므로 테스트마다 다른 목적지를 쓴다
 let place = { id: 'D-0', name: '성수역', lat: 37.5, lng: 127 }
 beforeEach((ctx) => {
   place = { ...place, id: ctx.task.id }
 })
+const summary = () => screen.getByRole('region', { name: '지도에서 고른 주차장' })
 const names = () =>
   within(screen.getByRole('list'))
     .getAllByRole('link')
@@ -77,6 +81,7 @@ afterEach(() => {
   cleanup()
   vi.clearAllMocks()
   historyLotId.current = null
+  pathname.current = '/near/a'
 })
 
 describe('목적지 비교표의 쉬움 점수', () => {
@@ -178,15 +183,32 @@ describe('지도에서 고른 주차장 요약', () => {
   it('처음 고르면 방문 기록을 쌓고, 바꿔 고르면 갈아 끼운다', () => {
     const { rerender } = render(<DestinationLotList place={place} lots={lots} />)
     fireEvent.click(screen.getByText('핀 a'))
-    expect(navigate.mock.calls[0][0]).toMatchObject({ replace: false, resetScroll: false })
+    expect(navigate.mock.calls[0][0]).toMatchObject({ replace: false })
     expect(navigate.mock.calls[0][0].state({})).toEqual({ nearLotId: 'a' })
 
     historyLotId.current = 'a'
     rerender(<DestinationLotList place={place} lots={lots} />)
-    expect(within(screen.getByRole('status')).getByText('a')).toBeTruthy()
+    expect(within(summary()).getByText('a')).toBeTruthy()
     fireEvent.click(screen.getByText('핀 b'))
     expect(navigate.mock.calls[1][0]).toMatchObject({ replace: true })
     fireEvent.click(screen.getByRole('button', { name: '고른 주차장 요약 닫기' }))
     expect(back).toHaveBeenCalledOnce()
+  })
+
+  it('다른 화면으로 떠나는 중에는 요약을 치우지 않는다', () => {
+    historyLotId.current = 'a'
+    const { rerender } = render(<DestinationLotList place={place} lots={lots} />)
+    historyLotId.current = null
+    pathname.current = '/wiki/b'
+    rerender(<DestinationLotList place={place} lots={lots} />)
+    expect(summary()).toBeTruthy()
+  })
+
+  it('거르기로 빠지면 요약도 감춘다', () => {
+    historyLotId.current = '노상공영'
+    render(<DestinationLotList place={place} lots={[dl('노상공영', 5, null, 'none'), ...lots]} />)
+    expect(summary()).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '노상 제외' }))
+    expect(screen.queryByRole('region', { name: '지도에서 고른 주차장' })).toBeNull()
   })
 })

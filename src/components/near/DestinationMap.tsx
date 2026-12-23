@@ -24,8 +24,13 @@ const INK = '#18181b'
 const PRIMARY = '#155dfc'
 /** 점은 작게 그리되 손가락으로 누를 자리는 넉넉히 둔다 */
 const DOT_HIT = 28
+const COLLAPSED_HEIGHT = 200
+/** 오른쪽 위 확대 단추 크기와 여백 */
+const BUTTON_SIZE = 44
+const BUTTON_INSET = 8
 
 interface Place {
+  id: string
   name: string
   lat: number
   lng: number
@@ -39,6 +44,15 @@ interface DestinationMapProps {
   onSelect: (id: string) => void
 }
 
+interface MapView {
+  expanded: boolean
+  zoom?: number
+  center?: { lat: number; lng: number }
+}
+
+/** 크게 펼친 지도에서 상세페이지에 다녀와도 보던 자리를 지킨다 */
+const lastMapViews = new Map<string, MapView>()
+
 function escapeHtml(s: string): string {
   return s.replace(
     /[&<>"']/g,
@@ -47,11 +61,11 @@ function escapeHtml(s: string): string {
 }
 
 function pillHtml(label: string, background: string, color: string, border: string): string {
-  return `<div style="position:absolute;transform:translate(-50%,-100%);cursor:pointer;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28))"><div style="box-sizing:border-box;height:${PIN_HEIGHT}px;padding:0 8px;display:flex;align-items:center;white-space:nowrap;border-radius:13px;background:${background};color:${color};border:1px solid ${border};font-size:12px;font-weight:700;font-variant-numeric:tabular-nums">${escapeHtml(label)}</div><div style="width:0;height:0;margin:0 auto;border:${PIN_TAIL}px solid transparent;border-bottom:0;border-top-color:${background}"></div></div>`
+  return `<div aria-hidden="true" style="position:absolute;transform:translate(-50%,-100%);cursor:pointer;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28))"><div style="position:absolute;inset:-8px -2px -5px"></div><div style="box-sizing:border-box;height:${PIN_HEIGHT}px;padding:0 8px;display:flex;align-items:center;white-space:nowrap;border-radius:13px;background:${background};color:${color};border:1px solid ${border};font-size:12px;font-weight:700;font-variant-numeric:tabular-nums">${escapeHtml(label)}</div><div style="width:0;height:0;margin:0 auto;border:${PIN_TAIL}px solid transparent;border-bottom:0;border-top-color:${background}"></div></div>`
 }
 
 function dotHtml(): string {
-  return `<div style="position:absolute;transform:translate(-50%,-50%);width:${DOT_HIT}px;height:${DOT_HIT}px;display:flex;align-items:center;justify-content:center;cursor:pointer"><div style="box-sizing:border-box;width:10px;height:10px;border-radius:50%;background:#71717a;border:1.5px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.3)"></div></div>`
+  return `<div aria-hidden="true" style="position:absolute;transform:translate(-50%,-50%);width:${DOT_HIT}px;height:${DOT_HIT}px;display:flex;align-items:center;justify-content:center;cursor:pointer"><div style="box-sizing:border-box;width:10px;height:10px;border-radius:50%;background:#71717a;border:1.5px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.3)"></div></div>`
 }
 
 function Pins({
@@ -60,17 +74,22 @@ function Pins({
   selectedId,
   onSelect,
   expanded,
-}: DestinationMapProps & { expanded: boolean }) {
+  width,
+}: DestinationMapProps & { expanded: boolean; width: number }) {
   const navermaps = useNavermaps()
   const mapRef = useRef<naver.maps.Map | null>(null)
   const [initialZoom] = useState(() =>
     pickInitialZoom(
       place,
       lots.map(({ lot }) => lot),
-      { width: 340, height: 200 },
+      { width, height: COLLAPSED_HEIGHT },
     ),
   )
-  const [zoom, setZoom] = useState(initialZoom)
+  const [saved] = useState(() => {
+    const view = lastMapViews.get(place.id)
+    return view?.expanded ? view : undefined
+  })
+  const [zoom, setZoom] = useState(saved?.zoom ?? initialZoom)
   const pins = useMemo<PinInput[]>(
     () =>
       lots.map(({ lot }) => {
@@ -80,8 +99,22 @@ function Pins({
     [lots],
   )
   const labeled = useMemo(
-    () => pickLabeledPins(pins, zoom, [{ ...place, label: place.name }]),
-    [pins, zoom, place],
+    () =>
+      pickLabeledPins(
+        pins,
+        zoom,
+        [{ ...place, label: place.name }],
+        // 접힌 지도는 끌 수 없어 단추 밑에 요금을 두면 볼 방법이 없다
+        expanded
+          ? undefined
+          : {
+              left: width / 2 - BUTTON_SIZE - BUTTON_INSET,
+              right: width / 2,
+              top: -COLLAPSED_HEIGHT / 2,
+              bottom: -COLLAPSED_HEIGHT / 2 + BUTTON_SIZE + BUTTON_INSET,
+            },
+      ),
+    [pins, zoom, place, expanded, width],
   )
   const center = useMemo(
     () => new navermaps.LatLng(place.lat, place.lng),
@@ -89,10 +122,11 @@ function Pins({
   )
 
   // 높이를 바꾸면 지도에 새 크기를 알리고 목적지를 다시 가운데에 둔다
-  // biome-ignore lint/correctness/useExhaustiveDependencies: expanded 는 크기가 바뀌었다는 신호로만 쓴다
+  const sizedFor = useRef(expanded)
   useEffect(() => {
     const map = mapRef.current
-    if (!map) return
+    if (!map || sizedFor.current === expanded) return
+    sizedFor.current = expanded
     map.autoResize()
     map.setZoom(initialZoom)
     map.setCenter(center)
@@ -101,8 +135,10 @@ function Pins({
   return (
     <NaverMap
       ref={mapRef}
-      defaultCenter={center}
-      defaultZoom={initialZoom}
+      defaultCenter={
+        saved?.center ? new navermaps.LatLng(saved.center.lat, saved.center.lng) : center
+      }
+      defaultZoom={saved?.zoom ?? initialZoom}
       minZoom={13}
       maxZoom={19}
       // 접힌 지도는 페이지를 밀어 올리는 손가락을 가로채지 않는다
@@ -115,7 +151,17 @@ function Pins({
       keyboardShortcuts={false}
       scaleControl={false}
       mapDataControl={false}
-      onZoomChanged={(z: number) => setZoom(Math.round(z))}
+      onZoomChanged={(z: number) => {
+        setZoom(Math.round(z))
+        lastMapViews.set(place.id, { ...lastMapViews.get(place.id), expanded, zoom: Math.round(z) })
+      }}
+      onCenterChanged={(c: naver.maps.Coord) =>
+        lastMapViews.set(place.id, {
+          ...lastMapViews.get(place.id),
+          expanded,
+          center: { lat: c.y, lng: c.x },
+        })
+      }
     >
       <Marker
         position={center}
@@ -150,7 +196,18 @@ function Pins({
 export function DestinationMap(props: DestinationMapProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [retryKey, setRetryKey] = useState(0)
-  const [expanded, setExpanded] = useState(false)
+  const placeId = props.place.id
+  const [expanded, setExpanded] = useState(() => lastMapViews.get(placeId)?.expanded ?? false)
+  const sectionRef = useRef<HTMLElement>(null)
+  const [width, setWidth] = useState(358)
+  useEffect(() => {
+    if (sectionRef.current) setWidth(sectionRef.current.clientWidth)
+  }, [])
+  const toggle = () => {
+    // 접었다 펴면 목적지로 돌아온다
+    lastMapViews.set(placeId, { expanded: !expanded })
+    setExpanded(!expanded)
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: retryKey 는 다시 시도 신호로만 쓴다
   useEffect(() => {
@@ -176,7 +233,7 @@ export function DestinationMap(props: DestinationMapProps) {
   }, [retryKey])
 
   const errorNotice = (
-    <div className="flex h-full flex-col items-center justify-center gap-2 text-[14px] text-muted-foreground">
+    <div className="flex h-full flex-col items-center justify-center gap-2 text-[14px] text-ink-2">
       지도를 불러오지 못했습니다
       <button
         type="button"
@@ -191,34 +248,38 @@ export function DestinationMap(props: DestinationMapProps) {
 
   return (
     <section
+      ref={sectionRef}
       aria-label={`${props.place.name} 주변 주차장 요금 지도`}
-      className={`relative overflow-hidden rounded-[10px] bg-zinc-100 ${expanded ? 'h-[min(65svh,520px)]' : 'h-[200px]'}`}
+      className={`relative overflow-hidden rounded-[10px] bg-zinc-100 ${expanded ? 'h-[clamp(240px,calc(100svh-300px),520px)]' : 'h-[200px]'}`}
     >
-      {state === 'loading' && (
-        <div className="flex h-full items-center justify-center text-[14px] text-muted-foreground">
-          지도를 불러오는 중입니다
-        </div>
-      )}
-      {state === 'error' && errorNotice}
-      {state === 'ready' && (
-        // SDK 는 인증에 실패하면 스스로를 지워 그리는 도중에 예외를 낸다. 목록까지 죽지 않게 여기서 막는다
-        <MapErrorBoundary key={retryKey} fallback={errorNotice}>
-          <NavermapsProvider ncpKeyId={CLIENT_ID}>
-            <MapDiv style={{ width: '100%', height: '100%' }}>
-              <Pins {...props} expanded={expanded} />
-            </MapDiv>
-          </NavermapsProvider>
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((v) => !v)}
-            className="absolute top-2 right-2 z-10 inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-ink shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-            {expanded ? '지도 접기' : '지도 크게'}
-          </button>
-        </MapErrorBoundary>
-      )}
+      {/* SDK 는 인증에 실패하면 스스로를 지워, 지도를 그리거나 걷어 내는 도중에 예외를 낸다.
+          목록까지 죽지 않도록 지도를 치울 때도 남아 있는 바깥에서 막는다 */}
+      <MapErrorBoundary key={retryKey} fallback={errorNotice}>
+        {state === 'loading' && (
+          <div className="flex h-full items-center justify-center text-[14px] text-ink-2">
+            지도를 불러오는 중입니다
+          </div>
+        )}
+        {state === 'error' && errorNotice}
+        {state === 'ready' && (
+          <>
+            <NavermapsProvider ncpKeyId={CLIENT_ID}>
+              <MapDiv style={{ width: '100%', height: '100%' }}>
+                <Pins {...props} expanded={expanded} width={width} />
+              </MapDiv>
+            </NavermapsProvider>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-label={expanded ? '지도 접기' : '지도 크게'}
+              onClick={toggle}
+              className="absolute top-2 right-2 z-10 inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-white text-ink shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {expanded ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
+            </button>
+          </>
+        )}
+      </MapErrorBoundary>
     </section>
   )
 }

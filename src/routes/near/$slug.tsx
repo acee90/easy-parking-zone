@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router'
 import { buildDestinationFaq, DestinationFaq } from '@/components/near/DestinationFaq'
 import { DestinationHero } from '@/components/near/DestinationHero'
-import { DestinationLotList } from '@/components/near/DestinationLotList'
+import { DestinationLotList, INITIAL_ROWS } from '@/components/near/DestinationLotList'
 import { EasiestPicks, pickEasiest } from '@/components/near/EasiestPicks'
 import { CuratedLotLinks } from '@/components/wiki/CuratedLotLinks'
 import { SectionShell } from '@/components/wiki/SectionShell'
@@ -32,8 +32,8 @@ import {
  * (docs/exec-plans/issue-166-implementation-plan.md 0-1절).
  */
 export const Route = createFileRoute('/near/$slug')({
-  // 지도에서 핀을 고르면 방문 기록만 바뀐다. 그때마다 목록을 다시 받지 않는다
-  staleTime: 5 * 60_000,
+  // 지도에서 핀을 고르면 방문 기록만 바뀐다. 그때 목록을 다시 받다가 실패하면 화면 전체가 오류로 바뀐다
+  staleTime: Infinity,
   loader: async ({ params }) => {
     const id = parseDestinationIdFromSlug(params.slug)
     if (!id) throw notFound()
@@ -106,8 +106,8 @@ export const Route = createFileRoute('/near/$slug')({
 function DestinationPage() {
   const { dest, lots, nearby, curated } = Route.useLoaderData()
   const region = getRegionForAddress(dest.address) ?? getRegionForAddress(lots[0]?.lot.address)
-  // 비교표에 이미 있는 주차장은 다시 걸지 않는다
-  const listed = new Set(lots.map(({ lot }) => lot.id))
+  // 비교표에 처음부터 보이는 주차장은 다시 걸지 않는다
+  const listed = new Set(lots.slice(0, INITIAL_ROWS).map(({ lot }) => lot.id))
   const regionGuides = curated.filter((g) => g.region === region?.label && !listed.has(g.id))
   const easiest = pickEasiest(lots)
   const guide = getEditorialGuideByDestinationId(dest.id)
@@ -152,7 +152,7 @@ function DestinationPage() {
                 <Link
                   to="/guides/$slug"
                   params={{ slug: guide.slug }}
-                  className="text-[17px] font-bold text-primary hover:underline"
+                  className="inline-flex min-h-11 items-center text-[17px] font-bold text-primary hover:underline"
                 >
                   {guide.title} →
                 </Link>

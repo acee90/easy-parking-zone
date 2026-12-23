@@ -19,11 +19,14 @@ export function CuratedLotLinks({
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
       <ul className="mt-3 divide-y divide-zinc-100">
         {lots.map((lot) => (
-          <li key={lot.id} className="py-3">
-            <a href={lot.path} className="font-semibold text-primary hover:underline">
+          <li key={lot.id} className="py-1.5">
+            <a
+              href={lot.path}
+              className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline"
+            >
               {lot.name}
             </a>
-            <p className="mt-1 text-sm leading-relaxed text-ink-2">{lot.note}</p>
+            <p className="pb-1.5 text-sm leading-relaxed text-ink-2">{lot.note}</p>
           </li>
         ))}
       </ul>

@@ -17,7 +17,10 @@ export function DestinationHero({ dest, lots }: { dest: Destination; lots: Desti
         aria-label="breadcrumb"
         className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground"
       >
-        <Link to="/near" className="transition-colors hover:text-foreground hover:underline">
+        <Link
+          to="/near"
+          className="-my-2.5 inline-flex min-h-11 items-center transition-colors hover:text-foreground hover:underline"
+        >
           목적지별 주차장
         </Link>
         <ChevronRight className="size-3 shrink-0" />
@@ -29,7 +32,7 @@ export function DestinationHero({ dest, lots }: { dest: Destination; lots: Desti
       <p className="m-0 text-[14px] tabular-nums text-ink-2">
         반경 1km
         {median &&
-          ` · 유료 ${median.count}곳의 1시간 요금 중간값 ${median.fee.toLocaleString('ko-KR')}원`}
+          ` · 1시간 요금을 아는 유료 ${median.count}곳의 중간값 ${median.fee.toLocaleString('ko-KR')}원`}
       </p>
     </div>
   )

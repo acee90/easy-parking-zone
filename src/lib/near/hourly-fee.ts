@@ -1,4 +1,5 @@
-import { isConfirmedFree, isUnconfirmedFree } from '@/lib/free-parking'
+import { isConfirmedFree, isUnconfirmedFree, usageRestriction } from '@/lib/free-parking'
+import { validDailyMax } from '@/lib/parking-fee'
 import { estimateLotFee, getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
 
@@ -11,6 +12,11 @@ export interface HourlyFee {
   detail?: string
 }
 
+const UNKNOWN: HourlyFee = { fee: null, text: '요금 정보 없음' }
+
+/** 이보다 비싸면 원본 오류로 본다. 실제 1시간 최고값은 55,000원이고, 오류 행은 1,200만 원이다 */
+const MAX_PLAUSIBLE_FEE = 100_000
+
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
 /**
@@ -18,17 +24,21 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
  * 2시간부터는 추가 요금을 모르는 곳이 많아 21%만 계산된다(2026-12-23 실측). 그래서 시간 선택을 두지 않는다.
  */
 export function hourlyFee(lot: ParkingLot): HourlyFee {
+  const restriction = usageRestriction(lot)
+  if (restriction) return { fee: null, text: restriction }
   if (isUnconfirmedFree(lot)) return { fee: null, text: '무료 표기', detail: '이용 조건 확인' }
   if (isConfirmedFree(lot)) return { fee: 0, text: '무료' }
 
   const guide = getVerifiedParkingGuide(lot.id)
-  const { isFree, baseTime, baseFee, extraTime, extraFee, dailyMax } = guide?.pricing ?? lot.pricing
+  const pricing = guide?.pricing ?? lot.pricing
+  const { isFree, baseTime, baseFee, extraTime, extraFee } = pricing
   // 무료 표시와 요금표가 함께 있으면 어느 쪽이 맞는지 모른다
-  if (isFree || !(baseTime > 0)) return { fee: null, text: '요금 정보 없음' }
+  if (isFree || !(baseTime > 0)) return UNKNOWN
 
   const base = baseFee > 0 ? `${baseTime}분 ${won(baseFee)}` : `최초 ${baseTime}분 무료`
   const hasExtra = extraTime > 0 && extraFee > 0
   const fee = estimateLotFee(lot, 60)
+  if (fee !== null && fee > MAX_PLAUSIBLE_FEE) return UNKNOWN
   // 처음 구간만 무료이고 그다음 요금을 모르는 곳을 0원으로 앞세우지 않는다
   if (fee === null || (fee === 0 && !hasExtra)) {
     return { fee: null, text: base, detail: '이후 요금 정보 없음' }
@@ -39,20 +49,23 @@ export function hourlyFee(lot: ParkingLot): HourlyFee {
   if (baseTime !== 60 || hasExtra) {
     parts.push(hasExtra ? `${base}, 이후 ${extraTime}분마다 ${won(extraFee)}` : base)
   }
-  if (dailyMax && dailyMax > 0) parts.push(`하루 최대 ${won(dailyMax)}`)
+  const dailyMax = validDailyMax(pricing)
+  if (dailyMax !== null) parts.push(`하루 최대 ${won(dailyMax)}`)
+  if (guide?.estimateBasis) parts.push(guide.estimateBasis)
   return { fee, text: won(fee), detail: parts.join(' · ') || undefined }
 }
 
-/** 1시간 요금을 아는 곳들의 중간값. 3곳 미만이면 대표값이라 할 수 없어 null */
+/** 1시간 요금을 아는 유료 주차장의 중간값. 첫 1시간이 0원인 유료도 센다. 3곳 미만이면 null */
 export function medianHourlyFee(lots: ParkingLot[]): { fee: number; count: number } | null {
   const fees = lots
+    .filter((lot) => !isConfirmedFree(lot))
     .map((lot) => hourlyFee(lot).fee)
-    .filter((fee): fee is number => fee !== null && fee > 0)
+    .filter((fee): fee is number => fee !== null)
     .sort((a, b) => a - b)
   if (fees.length < 3) return null
   const mid = Math.floor(fees.length / 2)
   const fee = fees.length % 2 ? fees[mid] : (fees[mid - 1] + fees[mid]) / 2
-  return { fee: Math.round(fee / 10) * 10, count: fees.length }
+  return fee > 0 ? { fee: Math.round(fee / 10) * 10, count: fees.length } : null
 }
 
 /** 노상인가. 모두의주차장 자료는 노상 공영도 「부설」로 들어와 이름까지 본다 */
@@ -60,7 +73,7 @@ export function isStreetParking(lot: Pick<ParkingLot, 'name' | 'type'>): boolean
   return lot.type === '노상' || /노상/.test(lot.name)
 }
 
-/** 기계식인가. 이름이나 비고에 적힌 곳만 안다. 「구기계식」은 지금 기계식이 아닌 곳이라 뺀다 */
+/** 기계식인가. 이름이나 비고에 「기계식」이라고 적힌 곳만 안다. 주차타워는 차를 몰고 오르는 곳도 많다. 「구기계식」은 지금 기계식이 아닌 곳이라 뺀다 */
 export function isMechanicalParking(lot: Pick<ParkingLot, 'name' | 'notes'>): boolean {
-  return /(^|[^구])기계식|주차타워/.test(`${lot.name} ${lot.notes ?? ''}`)
+  return /(^|[^구])기계식/.test(`${lot.name} ${lot.notes ?? ''}`)
 }
