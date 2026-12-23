@@ -6,10 +6,9 @@ import {
   CarouselProvider,
   CarouselSlide,
 } from '@/components/parking-reputation/Carousel'
+import { lotFeeLabel } from '@/lib/free-parking'
 import { getDifficultyColor, getEvidencedScore } from '@/lib/geo-utils'
-import { pricingLabel } from '@/lib/parking-display'
 import { makeParkingSlug } from '@/lib/slug'
-import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
 
 type RankingLot = ParkingLot & {
@@ -88,7 +87,7 @@ export function RankingSection({
 }
 
 function RankingCard({ lot }: { lot: RankingLot }) {
-  const feeLabel = pricingLabel(getVerifiedParkingGuide(lot.id)?.pricing ?? lot.pricing)
+  const feeLabel = lotFeeLabel(lot)
   const score = getEvidencedScore(lot.difficulty)
   const counts = lot.contentCounts
 

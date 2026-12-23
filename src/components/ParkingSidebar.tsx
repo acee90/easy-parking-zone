@@ -2,10 +2,9 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight, MapPin, ParkingSquare } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { QuickRating } from '@/components/QuickRating'
+import { lotFeeLabel } from '@/lib/free-parking'
 import { getDifficultyLabel, getDistance } from '@/lib/geo-utils'
-import { pricingLabel } from '@/lib/parking-display'
 import { PARKING_REGIONS } from '@/lib/parking-regions'
-import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
 
 const PAGE_SIZE = 20
@@ -104,7 +103,7 @@ export function ParkingSidebar({
               const selected = lot.id === selectedLotId
               const hovered = lot.id === hoveredLotId
               const label = getDifficultyLabel(lot.difficulty.score)
-              const feeLabel = pricingLabel(getVerifiedParkingGuide(lot.id)?.pricing ?? lot.pricing)
+              const feeLabel = lotFeeLabel(lot)
 
               return (
                 // 행 전체는 <button> 이라 안에 별점(버튼 10개)을 넣을 수 없다 — 형제로 둔다

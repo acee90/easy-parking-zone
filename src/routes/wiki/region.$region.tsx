@@ -13,7 +13,7 @@ import { cachedJson } from '@/server/cache-json'
 import { loadCuratedLotLinks } from '@/server/curated-lots'
 import { fetchDestinationIndex } from '@/server/destinations'
 import { curateLots } from '@/server/lot-name-quality'
-import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
+import { CONFIRMED_FREE_SQL } from '@/server/parking-price-sql'
 import {
   computeRegionStats,
   ENRICHED_REGIONS,
@@ -59,7 +59,7 @@ const fetchRegionHub = createServerFn({ method: 'GET' })
     const region = getRegionByLabel(regionLabel)
     if (!region) throw notFound()
     // 캐시 없이 TTFB 중앙 1.46s 였다 (09-14, 17개). 순위·집계는 크론 주기로만 바뀐다
-    return cachedJson(`region-hub-v5/${encodeURIComponent(region.label)}`, 3600, () =>
+    return cachedJson(`region-hub-v6/${encodeURIComponent(region.label)}`, 3600, () =>
       loadRegionHub(region),
     )
   })
@@ -95,7 +95,7 @@ async function loadRegionHub(region: ParkingRegion) {
       `${LOT_SELECT}
         FROM parking_lots p
         LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-        WHERE (${regionWhere}) AND ${ALL_DAY_FREE_SQL}
+        WHERE (${regionWhere}) AND ${CONFIRMED_FREE_SQL}
           AND (
             p.total_spaces >= 100
             OR p.curation_reason IS NOT NULL
@@ -298,7 +298,7 @@ function RegionStatsSection({ label, stats }: { label: string; stats: RegionStat
           {label} 주차장 {total.toLocaleString()}곳 중 노외 주차장은 {outdoor.toLocaleString()}곳(
           {pct(outdoor, total)}), 건물 부설 주차장은 {attached.toLocaleString()}곳(
           {pct(attached, total)}), 노상 주차장은 {onStreet.toLocaleString()}곳(
-          {pct(onStreet, total)})입니다. 무료 주차장은 {free.toLocaleString()}곳(
+          {pct(onStreet, total)})입니다. 무료로 표기된 주차장은 {free.toLocaleString()}곳(
           {pct(free, total)})이고, 주차면 200면 이상인 대형 주차장은 {large.toLocaleString()}
           곳입니다.
           {feeMedian !== null &&

@@ -156,7 +156,7 @@ function DestinationPage() {
             </section>
           )}
           <EasiestPicks picks={easiest} />
-          <DestinationLotList lots={lots} />
+          <DestinationLotList key={dest.id} lots={lots} />
           <SectionShell
             title="위치"
             note={

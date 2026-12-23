@@ -21,7 +21,7 @@ import { walkMinutes } from '../../src/lib/parking-fee'
 import { CONFIRMED_FREE_SQL } from '../../src/server/parking-price-sql'
 
 const RADIUS_M = DEFAULT_GATE.radiusM
-/** 반경 1km + 중복 판정 100m 를 덮는 여유. 위도 0.012도는 약 1.3km */
+/** 거리 계산 전에 거르는 상자. 위도 0.012도는 약 1.3km */
 const BBOX_LAT = 0.012
 const BBOX_LNG = 0.016
 const ROWS_PER_INSERT = 100
@@ -109,8 +109,12 @@ const problems: string[] = []
 let total = 0
 
 for (const d of dests) {
+  // 반경을 먼저 자른다. 중복 쌍에서 남긴 쪽만 1km 밖이면 둘 다 사라지기 때문이다
   const near = lots.filter(
-    (l) => Math.abs(l.lat - d.lat) <= BBOX_LAT && Math.abs(l.lng - d.lng) <= BBOX_LNG,
+    (l) =>
+      Math.abs(l.lat - d.lat) <= BBOX_LAT &&
+      Math.abs(l.lng - d.lng) <= BBOX_LNG &&
+      Math.round(distanceMeters(d.lat, d.lng, l.lat, l.lng)) <= RADIUS_M,
   )
   const keep = pinned.get(d.id) ?? new Set<string>()
   const { kept, twins } = dedupeTwins(near)
@@ -124,7 +128,6 @@ for (const d of dests) {
   const ranked = near
     .filter((l) => keptIds.has(l.id))
     .map((l) => ({ id: l.id, m: Math.round(distanceMeters(d.lat, d.lng, l.lat, l.lng)) }))
-    .filter((l) => l.m <= RADIUS_M)
     .sort((a, b) => a.m - b.m || (a.id < b.id ? -1 : 1))
   const ids = new Set(ranked.map((l) => l.id))
   for (const id of keep) if (!ids.has(id)) problems.push(`${d.name}(${d.id}): 가이드 주차장 ${id}`)

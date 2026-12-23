@@ -8,6 +8,7 @@ import {
   getEditorialGuide,
   getGuideCanonicalUrl,
 } from '@/lib/editorial-guides'
+import { isUnconfirmedFree } from '@/lib/free-parking'
 import {
   buildGuideArticleJsonLd,
   buildGuideBreadcrumbJsonLd,
@@ -253,7 +254,8 @@ function EditorialGuidePage() {
               {guide.picks.map((pick, index) => {
                 const entry = lotMap.get(pick.lotId)
                 const lot = entry?.lot
-                const fee1h = lot ? estimateLotFee(lot, 60) : null
+                const unconfirmedFree = lot ? isUnconfirmedFree(lot) : false
+                const fee1h = lot && !unconfirmedFree ? estimateLotFee(lot, 60) : null
                 const reviewCount = lot?.difficulty.reviewCount ?? 0
                 const facts: { label: string; value: string }[] = []
                 if (entry && lot) {
@@ -263,8 +265,9 @@ function EditorialGuidePage() {
                   })
                   facts.push({
                     label: '1시간',
-                    value:
-                      fee1h === null
+                    value: unconfirmedFree
+                      ? '무료 표기 · 조건 확인'
+                      : fee1h === null
                         ? '정보 없음'
                         : fee1h === 0
                           ? '0원'

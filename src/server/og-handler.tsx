@@ -1,5 +1,6 @@
 import { CustomFont, type FontWeight, ImageResponse } from 'cf-workers-og'
 import { getEditorialGuide } from '@/lib/editorial-guides'
+import { isUnconfirmedFree } from '@/lib/free-parking'
 import { isValidCoord, type ProjectedPin, projectPins } from '@/lib/og-image'
 import { formatTimeRange } from '@/lib/parking-display'
 import { estimateFee, isAllDayFree } from '@/lib/parking-fee'
@@ -325,6 +326,12 @@ async function loadWikiCardData(lotId: string, db: D1Database): Promise<OgCardDa
     ? estimateVerifiedFee(verifiedGuide, 60)
     : estimateFee(effectivePricing, 60)
   const freeAllDay = !verifiedGuide && isAllDayFree(effectivePricing)
+  // 조건을 모르는 무료 표기는 공유 이미지에서도 무료라고 단언하지 않는다
+  const unconfirmedFree = isUnconfirmedFree({
+    id: lot.id,
+    type: lot.type ?? '',
+    pricing: effectivePricing,
+  })
   const isFreeLabel = verifiedGuide ? verifiedGuide.pricing.isFree : freeAllDay
 
   const center = { lat: Number(lot.lat ?? 0), lng: Number(lot.lng ?? 0) }
@@ -362,7 +369,9 @@ async function loadWikiCardData(lotId: string, db: D1Database): Promise<OgCardDa
       ? `${Number(lot.total_spaces).toLocaleString('ko-KR')}면`
       : '정보 없음'
   const feeText = isFreeLabel
-    ? '무료'
+    ? unconfirmedFree
+      ? '무료 표기'
+      : '무료'
     : fee1h !== null
       ? `${fee1h.toLocaleString('ko-KR')}원`
       : '정보 없음'
@@ -385,7 +394,7 @@ async function loadWikiCardData(lotId: string, db: D1Database): Promise<OgCardDa
       {
         label: isFreeLabel ? '주차 요금' : '1시간 예상',
         value: feeText,
-        accent: isFreeLabel ? 'green' : undefined,
+        accent: isFreeLabel && !unconfirmedFree ? 'green' : undefined,
       },
       { label: '주차면', value: spacesText },
       { label: '평일 운영', value: weekdayHours ?? '정보 없음' },

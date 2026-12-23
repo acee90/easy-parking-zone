@@ -2,10 +2,10 @@ import { Flame, MapPin, Pencil, ThumbsUp } from 'lucide-react'
 import { useState } from 'react'
 import { FieldEditSheet } from '@/components/wiki/FieldEditSheet'
 import { DividerCell, DividerGrid } from '@/components/wiki/SectionShell'
-import { isUnconfirmedFree } from '@/lib/free-parking'
+import { isUnconfirmedFree, lotFeeLabel } from '@/lib/free-parking'
 import { getBeginnerBadge, getEvidencedScore } from '@/lib/geo-utils'
 import { DEFAULT_FIELD_SOURCES, type FieldGroup, type FieldSources } from '@/lib/lot-field-groups'
-import { formatTimeRange, pricingLabel } from '@/lib/parking-display'
+import { formatTimeRange } from '@/lib/parking-display'
 import { estimateFee, isAllDayFree } from '@/lib/parking-fee'
 import { estimateVerifiedFee, getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
@@ -253,8 +253,7 @@ export function LotHeroSection({
       caption: `공식 안내 ${guide.checkedAt} 확인`,
     }
   }
-  const unconfirmedFree = isUnconfirmedFree(lot)
-  const feeLabel = unconfirmedFree ? '무료 표기' : pricingLabel(guide?.pricing ?? lot.pricing)
+  const feeLabel = lotFeeLabel(lot)
   const beginnerBadge = getBeginnerBadge(lot.difficulty)
   // 크롤러가 문자열 `'null'` 을 써 넣은 행이 681곳 있다 (2026-09-10 리모트 실측).
   // 그대로 두면 「혜택 null」 이 나온다 — 운영시간 컬럼과 같은 계열의 값이다.

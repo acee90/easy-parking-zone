@@ -13,6 +13,7 @@ import { NearbyPlacesSection } from '@/components/wiki/NearbyPlacesSection'
 import { RelatedParkingLotsSection } from '@/components/wiki/RelatedParkingLotsSection'
 import { StoredDifficultyNotesSection } from '@/components/wiki/StoredDifficultyNotesSection'
 import { VerifiedParkingGuideSection } from '@/components/wiki/VerifiedParkingGuideSection'
+import { isConfirmedFree } from '@/lib/free-parking'
 import { DEFAULT_FIELD_SOURCES, stripUnverifiedEdits } from '@/lib/lot-field-groups'
 import {
   buildBreadcrumbJsonLd,
@@ -193,7 +194,7 @@ function WikiDetailPage() {
               {pricingTip && (
                 <div className={`text-[14px] leading-relaxed text-ink-2 ${summary ? 'mt-3' : ''}`}>
                   <span className="mb-0.5 block text-[13px] font-bold text-ink">
-                    {lot.pricing.isFree ? '요금 팁 (무료)' : '요금 팁'}
+                    {isConfirmedFree(lot) ? '요금 팁 (무료)' : '요금 팁'}
                   </span>
                   {pricingTip}
                 </div>

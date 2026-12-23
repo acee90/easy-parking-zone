@@ -50,8 +50,20 @@ describe('dedupeTwins', () => {
     expect(twins).toEqual([['123-1-000008', 'KA-365568988']])
   })
   it('62m 떨어진 324면 쌍(석촌역 송파근린공원)도 같은 주차장이다', () => {
-    const pub = lot({ id: '123-2-000012', lat: 37.5059306, lng: 127.1097053, totalSpaces: 324 })
-    const ka = lot({ id: 'KA-9205222', lat: 37.5064642, lng: 127.1094802, totalSpaces: 324 })
+    const pub = lot({
+      id: '123-2-000012',
+      name: '송파근린공원 공영주차장',
+      lat: 37.5059306,
+      lng: 127.1097053,
+      totalSpaces: 324,
+    })
+    const ka = lot({
+      id: 'KA-9205222',
+      name: '송파근린공원주차장',
+      lat: 37.5064642,
+      lng: 127.1094802,
+      totalSpaces: 324,
+    })
     const { kept } = dedupeTwins([ka, pub])
     expect(kept.map((l) => l.id)).toEqual(['123-2-000012'])
   })
@@ -81,6 +93,19 @@ describe('dedupeTwins', () => {
         lot({ id: 'KA-2', name: '서구청주차장(타워)', totalSpaces: 90 }),
       ]).kept,
     ).toHaveLength(3)
+  })
+
+  it('면수가 우연히 같아도 이름이 다른 이웃은 묶지 않는다', () => {
+    const at = (id: string, name: string, dLat: number) =>
+      lot({ id, name, totalSpaces: 16, lat: SEOKCHON.lat + dLat })
+    // 공공데이터끼리(48m), 지도 서비스와 공공데이터(89m)
+    expect(
+      dedupeTwins([at('138-4-15', '기장주차장', 0), at('138-4-79', '오반장주차장', 0.00043)]).kept,
+    ).toHaveLength(2)
+    expect(
+      dedupeTwins([at('135-1-1', '관양동 노상공영', 0), at('KA-9', 'KM파크 인덕원역', 0.0008)])
+        .kept,
+    ).toHaveLength(2)
   })
 
   it('면수를 모르는 0면끼리는 묶지 않는다', () => {

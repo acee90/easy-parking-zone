@@ -78,6 +78,25 @@ function isSameNameTwin(a: CandidateLot, b: CandidateLot): boolean {
   )
 }
 
+/** 면수가 같을 때 이름까지 전혀 다른 두 곳을 합치지 않으려고 본다. 두 글자가 이어서 겹치면 참 */
+function sharesName(a: string, b: string): boolean {
+  const ka = nameKey(a)
+  const kb = nameKey(b)
+  for (let i = 0; i + 2 <= ka.length; i++) if (kb.includes(ka.slice(i, i + 2))) return true
+  return false
+}
+
+/** 이름이 겹치지 않아도 같은 자리로 보는 거리. 「공영노상주차장」처럼 이름이 일반적인 행이 있다 */
+const SAME_SPOT_RADIUS_M = 20
+
+function isSameSpacesTwin(a: CandidateLot, b: CandidateLot): boolean {
+  if (a.totalSpaces <= 0 || a.totalSpaces !== b.totalSpaces) return false
+  const m = distanceMeters(a.lat, a.lng, b.lat, b.lng)
+  if (m > TWIN_RADIUS_M) return false
+  const bothPublic = sourceOf(a.id) === 'public' && sourceOf(b.id) === 'public'
+  return sharesName(a.name, b.name) || (!bothPublic && m <= SAME_SPOT_RADIUS_M)
+}
+
 /** 두 좌표 사이 직선거리(m). 하버사인 */
 export function distanceMeters(aLat: number, aLng: number, bLat: number, bLng: number): number {
   const toRad = (d: number) => (d * Math.PI) / 180
@@ -96,7 +115,7 @@ export function hasUsableData(lot: CandidateLot): boolean {
 
 /**
  * 같은 주차장이 KA-/공공데이터 id 로 두 번 들어오는 것을 막는다 (기획 R-1).
- * 100m 안에 면수가 같거나, 출처가 다른데 150m 안에 이름이 같으면 같은 주차장으로 본다.
+ * 100m 안에 면수가 같고 이름이 겹치거나(지도 서비스 쪽은 20m 안이면 이름이 달라도), 출처가 다른데 150m 안에 이름이 같으면 같은 주차장으로 본다.
  * 공공데이터 id 를 남기고 지도 서비스 쪽을 버린다. 버린 쌍은 twins 로 돌려준다.
  */
 export function dedupeTwins(lots: CandidateLot[]): {
@@ -110,13 +129,7 @@ export function dedupeTwins(lots: CandidateLot[]): {
     // 같은 주차장으로 보는 기준: 60m 안이고 면수가 같다 (면수를 모르는 0면끼리는 묶지 않는다 —
     // 노상 구역처럼 진짜 다른 곳이 많다). 스모크에서 "송파근린공원주차장/송파근린공원 공영주차장"
     // 324면 쌍이 12m 차이로 4자리 좌표 비교를 빠져나갔다.
-    const i = kept.findIndex(
-      (k) =>
-        (k.totalSpaces > 0 &&
-          k.totalSpaces === lot.totalSpaces &&
-          distanceMeters(k.lat, k.lng, lot.lat, lot.lng) <= TWIN_RADIUS_M) ||
-        isSameNameTwin(k, lot),
-    )
+    const i = kept.findIndex((k) => isSameSpacesTwin(k, lot) || isSameNameTwin(k, lot))
     if (i < 0) {
       kept.push(lot)
       continue

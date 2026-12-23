@@ -1,6 +1,7 @@
 import { SectionShell } from '@/components/wiki/SectionShell'
+import { formatLotPricing } from '@/lib/free-parking'
 import type { FieldSources } from '@/lib/lot-field-groups'
-import { formatPricing, formatTimeRange } from '@/lib/parking-display'
+import { formatTimeRange } from '@/lib/parking-display'
 import type { VerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
 
@@ -93,7 +94,7 @@ export function LotFacilitySummarySection({
     rows.push({ label: '운영 시간', value: hours })
   }
 
-  const pricing = formatPricing(verifiedGuide?.pricing ?? lot.pricing)
+  const pricing = formatLotPricing(lot)
   if (!pricing.isUnknown) {
     rows.push({
       label: '요금 체계',

@@ -53,12 +53,12 @@ export function generateFaqItems(lot: ParkingLot, relatedLots: ParkingLot[]): Fa
 function buildPricingAnswer(lot: ParkingLot): string | null {
   const guide = getVerifiedParkingGuide(lot.id)
   if (guide) return `${guide.summary} ${guide.source.label} (${guide.checkedAt} 확인) 기준입니다.`
+  if (isUnconfirmedFree(lot))
+    return '무료로 표기돼 있지만 이용 조건을 확인하지 못했습니다. 이용객 전용이거나 유료일 수 있으니 방문 전 확인하세요.'
   const display = formatPricing(lot.pricing)
   if (lot.aiTipPricing && !(lot.pricing.isFree && display.isUnknown)) return lot.aiTipPricing
   if (display.isUnknown) return null
 
-  if (isUnconfirmedFree(lot))
-    return '무료로 표기돼 있지만 이용 조건을 확인하지 못했습니다. 이용객 전용이거나 유료일 수 있으니 방문 전 확인하세요.'
   if (lot.pricing.isFree) return '무료 주차장입니다.'
 
   const parts = [display.primary]

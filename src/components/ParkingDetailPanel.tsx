@@ -14,15 +14,10 @@ import { useEffect, useState } from 'react'
 import { ParkingActionGroup } from '@/components/ParkingActionGroup'
 import { ParkingReputationSections } from '@/components/ParkingReputationSections'
 import { Badge } from '@/components/ui/badge'
-import { isUnconfirmedFree } from '@/lib/free-parking'
+import { formatLotPricing, isUnconfirmedFree } from '@/lib/free-parking'
 import { getBeginnerBadge, getReliabilityBadge } from '@/lib/geo-utils'
 import { FIELD_GROUPS, type FieldSources } from '@/lib/lot-field-groups'
-import {
-  formatOperatingHours,
-  formatPhone,
-  formatPricing,
-  formatTotalSpaces,
-} from '@/lib/parking-display'
+import { formatOperatingHours, formatPhone, formatTotalSpaces } from '@/lib/parking-display'
 import { makeParkingSlug } from '@/lib/slug'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import { fetchTabCounts } from '@/server/parking'
@@ -42,7 +37,7 @@ export function ParkingDetailPanel({ lot }: ParkingDetailPanelProps) {
   const verifiedGuide = getVerifiedParkingGuide(lot.id)
   const summary = verifiedGuide?.summary ?? lot.aiSummary
   const operatingHours = formatOperatingHours(lot.operatingHours)
-  const pricing = formatPricing(verifiedGuide?.pricing ?? lot.pricing)
+  const pricing = formatLotPricing(lot)
   const totalSpacesLabel = formatTotalSpaces(lot.totalSpaces)
   // `fetchParkingDetail` 이 얹어 주는 값 — 타입에는 없어서 방어적으로 읽는다
   const fieldSources = (lot as ParkingLot & { fieldSources?: FieldSources }).fieldSources

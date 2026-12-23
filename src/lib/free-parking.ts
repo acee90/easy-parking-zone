@@ -1,3 +1,4 @@
+import { formatPricing, pricingLabel } from '@/lib/parking-display'
 import { isAllDayFree } from '@/lib/parking-fee'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
@@ -21,4 +22,18 @@ export function isUnconfirmedFree(lot: Pick<ParkingLot, 'id' | 'type' | 'pricing
   return (
     !isConfirmedFree(lot) && isAllDayFree(getVerifiedParkingGuide(lot.id)?.pricing ?? lot.pricing)
   )
+}
+
+type LotFee = Pick<ParkingLot, 'id' | 'type' | 'pricing'>
+
+/** 목록·알약에 붙이는 요금 구분 */
+export function lotFeeLabel(lot: LotFee): '무료' | '무료 표기' | '유료' | null {
+  if (isUnconfirmedFree(lot)) return '무료 표기'
+  return pricingLabel(getVerifiedParkingGuide(lot.id)?.pricing ?? lot.pricing)
+}
+
+/** 요금 문구. 조건을 모르는 무료 표기를 「무료」라고 단언하지 않는다 */
+export function formatLotPricing(lot: LotFee): ReturnType<typeof formatPricing> {
+  if (isUnconfirmedFree(lot)) return { primary: '무료 표기 · 이용 조건 확인', isUnknown: false }
+  return formatPricing(getVerifiedParkingGuide(lot.id)?.pricing ?? lot.pricing)
 }

@@ -1,8 +1,8 @@
 import { ArrowUpDown, ChevronUp } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { QuickRating } from '@/components/QuickRating'
+import { lotFeeLabel } from '@/lib/free-parking'
 import { getDifficultyColor, getDifficultyLabel, getDistance } from '@/lib/geo-utils'
-import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot, SortMode } from '@/types/parking'
 
 interface MobileBottomPanelProps {
@@ -171,11 +171,7 @@ export function MobileBottomPanel({
                         <span>·</span>
                       </>
                     )}
-                    <span>
-                      {(getVerifiedParkingGuide(lot.id)?.pricing.isFree ?? lot.pricing.isFree)
-                        ? '무료'
-                        : '유료'}
-                    </span>
+                    <span>{lotFeeLabel(lot) ?? '요금 정보 없음'}</span>
                     {lot.totalSpaces > 0 && (
                       <>
                         <span>·</span>
