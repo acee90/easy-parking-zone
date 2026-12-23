@@ -2,6 +2,7 @@
 
 - `main`에 병합하면 Cloudflare Workers Builds가 D1 마이그레이션 적용과 배포를 자동으로 실행한다. 명령은 저장소가 아니라 Cloudflare 대시보드의 Worker 빌드 설정에 있다. 마이그레이션을 따로 적용할 필요가 없다.
   - 배포 명령: `npx wrangler d1 migrations apply parking-db --remote && npx wrangler deploy`. 비운영 브랜치용 명령에는 넣지 않는다. PR만 올려도 운영 DB가 바뀐다.
+  - GitHub API로 스쿼시 병합한 커밋 두 개(#260, #261)에서는 `main` 빌드가 시작되지 않았다. 직접 푸시한 커밋은 시작됐다. 병합 후 `main` 커밋에 `Workers Builds` 검사가 생겼는지 확인한다.
   - 마이그레이션을 `d1 execute`로 직접 실행했다면 `d1_migrations`에도 파일 이름을 기록한다. 기록이 없으면 다음 배포가 같은 파일을 다시 실행한다. 2026-12-23에 이렇게 빠져 있던 23개(0036~0056, 0058, 0059)를 스키마와 대조해 기록했다.
 - 배포 전 `bun --bun run test`와 `bun --bun run build`를 실행한다.
 - 배포 후 지도 검색과 주차장 상세를 열어 기본정보, 저장된 요약, 리뷰를 확인한다.
