@@ -63,8 +63,9 @@ export const fetchFieldEdits = createServerFn({ method: 'GET' })
     const db = getDb()
     const offset = (data.page - 1) * PAGE_SIZE
 
-    const rows = (await db.all(
-      sql`SELECT e.id, e.parking_lot_id, p.name AS lot_name, e.field_group, e.payload,
+    const [rows, countRows] = (await Promise.all([
+      db.all(
+        sql`SELECT e.id, e.parking_lot_id, p.name AS lot_name, e.field_group, e.payload,
                  e.status, e.base_had_value, e.source_note, e.author_user_id,
                  e.created_at, e.admin_note
           FROM lot_field_edits e
@@ -72,11 +73,9 @@ export const fetchFieldEdits = createServerFn({ method: 'GET' })
           WHERE e.status = ${data.status}
           ORDER BY e.created_at DESC
           LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
-    )) as unknown as Array<Record<string, unknown>>
-
-    const countRows = (await db.all(
-      sql`SELECT status, COUNT(*) AS n FROM lot_field_edits GROUP BY status`,
-    )) as unknown as Array<{ status: string; n: number }>
+      ),
+      db.all(sql`SELECT status, COUNT(*) AS n FROM lot_field_edits GROUP BY status`),
+    ])) as unknown as [Array<Record<string, unknown>>, Array<{ status: string; n: number }>]
 
     const counts: Record<string, number> = {}
     for (const r of countRows) counts[r.status] = Number(r.n)

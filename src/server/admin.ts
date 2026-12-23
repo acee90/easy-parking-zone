@@ -3,6 +3,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { eq, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import { createAuth } from '@/lib/auth'
+import { enqueueScoreRecompute } from '@/server/queues/score-recompute'
 
 // --- Auth helpers ---
 
@@ -113,13 +114,10 @@ export const fetchRecentReviews = createServerFn({ method: 'GET' })
           ? "r.source_type = 'clien'"
           : '1=1'
 
-    const countRows = await db.all(
-      sql.raw(`SELECT COUNT(*) as total FROM user_reviews r WHERE ${cond}`),
-    )
-    const total = (countRows[0] as { total: number } | undefined)?.total ?? 0
-
-    const rows = await db.all(
-      sql`SELECT r.id, r.parking_lot_id, p.name as lot_name,
+    const [countRows, rows] = await Promise.all([
+      db.all(sql.raw(`SELECT COUNT(*) as total FROM user_reviews r WHERE ${cond}`)),
+      db.all(
+        sql`SELECT r.id, r.parking_lot_id, p.name as lot_name,
               COALESCE(u.name, r.guest_nickname, '익명') as author_name,
               COALESCE(r.source_type, 'user') as source,
               r.overall_score, r.comment, r.source_url, r.created_at
@@ -129,7 +127,9 @@ export const fetchRecentReviews = createServerFn({ method: 'GET' })
        WHERE ${sql.raw(cond)}
        ORDER BY r.created_at DESC
        LIMIT ${limit} OFFSET ${offset}`,
-    )
+      ),
+    ])
+    const total = (countRows[0] as { total: number } | undefined)?.total ?? 0
 
     const items: AdminReviewItem[] = (
       rows as unknown as {
@@ -187,7 +187,14 @@ export const adminDeleteReview = createServerFn({ method: 'POST' })
     await requireAdmin(request)
 
     const db = getDb()
-    await db.delete(schema.userReviews).where(eq(schema.userReviews.id, data.reviewId))
+    const [review] = await db
+      .delete(schema.userReviews)
+      .where(eq(schema.userReviews.id, data.reviewId))
+      .returning({ parkingLotId: schema.userReviews.parkingLotId })
+
+    if (review) {
+      await enqueueScoreRecompute({ lotId: review.parkingLotId, reason: 'review_deleted' })
+    }
 
     return { ok: true }
   })

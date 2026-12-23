@@ -27,25 +27,25 @@ export async function recomputeStats(
   const now = new Date()
   const placeholders = lotIds.map(() => '?').join(',')
 
-  const lots = await db
-    .prepare(
-      `SELECT id, name, type, total_spaces, is_free, notes, curation_tag
+  // 두 조회를 한 번의 왕복으로 묶는다
+  const [lots, reviews] = (await db.batch([
+    db
+      .prepare(
+        `SELECT id, name, type, total_spaces, is_free, notes, curation_tag
        FROM parking_lots
        WHERE id IN (${placeholders})`,
-    )
-    .bind(...lotIds)
-    .all<ParkingLotRow>()
-
-  if (!lots.results || lots.results.length === 0) return { updated: 0 }
-
-  const reviews = await db
-    .prepare(
-      `SELECT parking_lot_id, overall_score, is_seed, source_type, created_at
+      )
+      .bind(...lotIds),
+    db
+      .prepare(
+        `SELECT parking_lot_id, overall_score, is_seed, source_type, created_at
        FROM user_reviews
        WHERE parking_lot_id IN (${placeholders}) AND is_seed = 0 AND source_type IS NULL`,
-    )
-    .bind(...lotIds)
-    .all<ReviewSignal & { parking_lot_id: string }>()
+      )
+      .bind(...lotIds),
+  ])) as [D1Result<ParkingLotRow>, D1Result<ReviewSignal & { parking_lot_id: string }>]
+
+  if (!lots.results || lots.results.length === 0) return { updated: 0 }
 
   const reviewsByLot = new Map<string, ReviewSignal[]>()
   for (const review of reviews.results ?? []) {

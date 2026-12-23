@@ -5,6 +5,7 @@ import { isValidCoord, type ProjectedPin, projectPins } from '@/lib/og-image'
 import { formatTimeRange } from '@/lib/parking-display'
 import { estimateFee, isAllDayFree } from '@/lib/parking-fee'
 import { estimateVerifiedFee, getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
+import { latBandSql } from '@/server/geo-sql'
 
 const SITE_URL = 'https://easy-parking.xyz'
 const FALLBACK_OG_URL = `${SITE_URL}/og-image.png`
@@ -343,6 +344,7 @@ async function loadWikiCardData(lotId: string, db: D1Database): Promise<OgCardDa
         `SELECT lat, lng, is_free, base_time, base_fee, extra_time, extra_fee, daily_max, monthly_pass
          FROM parking_lots
          WHERE id != ?
+           AND ${latBandSql('lat', center.lat - 0.009, center.lat + 0.009)}
            AND lat BETWEEN ? AND ?
            AND lng BETWEEN ? AND ?
          LIMIT 60`,
