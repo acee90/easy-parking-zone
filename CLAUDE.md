@@ -9,7 +9,9 @@ bun --bun run test
 bun --bun run build
 ```
 
-운영 배포는 `bun run deploy`, Worker 바인딩 타입 갱신은 `bun run cf-typegen`을 사용한다.
+운영 배포는 `main`에 병합하면 Cloudflare Workers Builds가 자동으로 한다. 배포 명령에 D1 마이그레이션 적용이 들어 있으므로 `migrations/`의 새 파일도 함께 적용된다. 이 명령은 Cloudflare 대시보드에 있어 `wrangler.jsonc`와 `package.json`에는 보이지 않는다. 마이그레이션을 수동으로 적용하라고 요청하지 않는다.
+
+수동 배포는 `bun run deploy`(마이그레이션은 적용하지 않음), Worker 바인딩 타입 갱신은 `bun run cf-typegen`을 사용한다.
 
 ## 서비스 정책
 
