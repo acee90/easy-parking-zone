@@ -2,7 +2,8 @@ import { Flame, MapPin, Pencil, ThumbsUp } from 'lucide-react'
 import { useState } from 'react'
 import { FieldEditSheet } from '@/components/wiki/FieldEditSheet'
 import { DividerCell, DividerGrid } from '@/components/wiki/SectionShell'
-import { getEvidencedScore } from '@/lib/geo-utils'
+import { isUnconfirmedFree } from '@/lib/free-parking'
+import { getBeginnerBadge, getEvidencedScore } from '@/lib/geo-utils'
 import { DEFAULT_FIELD_SOURCES, type FieldGroup, type FieldSources } from '@/lib/lot-field-groups'
 import { formatTimeRange, pricingLabel } from '@/lib/parking-display'
 import { estimateFee, isAllDayFree } from '@/lib/parking-fee'
@@ -130,7 +131,17 @@ function buildKpis(lot: ParkingLot, realReviewCount: number): Kpi[] {
   const dailyMax = lot.pricing.dailyMax
 
   if (isAllDayFree(lot.pricing)) {
-    kpis.push({ key: 'fee', group: 'fee', label: '주차 요금', value: '무료', caption: '종일 무료' })
+    kpis.push(
+      isUnconfirmedFree(lot)
+        ? {
+            key: 'fee',
+            group: 'fee',
+            label: '주차 요금',
+            value: '무료 표기',
+            caption: '이용 조건 확인',
+          }
+        : { key: 'fee', group: 'fee', label: '주차 요금', value: '무료', caption: '종일 무료' },
+    )
   } else if (hourEstimate !== null) {
     // 정액제이거나 1시간 예상과 금액이 같으면 1일 최대를 다시 쓰지 않는다 — 같은 말이다.
     const showDaily = dailyMax && dailyMax > 0 && !isFlatRate && dailyMax !== hourEstimate
@@ -208,7 +219,6 @@ function buildKpis(lot: ParkingLot, realReviewCount: number): Kpi[] {
       key: 'score',
       label: '쉬움 점수',
       value: '—',
-      caption: '첫 후기를 기다립니다',
       muted: true,
     })
   }
@@ -243,8 +253,9 @@ export function LotHeroSection({
       caption: `공식 안내 ${guide.checkedAt} 확인`,
     }
   }
-  const feeLabel = pricingLabel(guide?.pricing ?? lot.pricing)
-  const score = getEvidencedScore(lot.difficulty)
+  const unconfirmedFree = isUnconfirmedFree(lot)
+  const feeLabel = unconfirmedFree ? '무료 표기' : pricingLabel(guide?.pricing ?? lot.pricing)
+  const beginnerBadge = getBeginnerBadge(lot.difficulty)
   // 크롤러가 문자열 `'null'` 을 써 넣은 행이 681곳 있다 (2026-09-10 리모트 실측).
   // 그대로 두면 「혜택 null」 이 나온다 — 운영시간 컬럼과 같은 계열의 값이다.
   const perkText = lot.notes?.trim()
@@ -260,13 +271,13 @@ export function LotHeroSection({
         <div className="flex flex-wrap items-center gap-1.5">
           {feeLabel && <Pill tone={feeLabel === '무료' ? 'good' : 'accent'}>{feeLabel}</Pill>}
           <Pill>{lot.type}</Pill>
-          {score !== null && score >= 4.0 && (
+          {beginnerBadge === 'easy' && (
             <Pill tone="good">
               <ThumbsUp className="size-3" />
               초보 추천
             </Pill>
           )}
-          {score !== null && score < 2.0 && (
+          {beginnerBadge === 'hard' && (
             <Pill tone="risk">
               <Flame className="size-3" />
               초보 주의
@@ -333,6 +344,14 @@ export function LotHeroSection({
                       유저제보
                     </span>
                   )}
+                  {kpi.key === 'score' && (
+                    <a
+                      href="#write-review"
+                      className="text-[12px] font-semibold text-primary underline underline-offset-2"
+                    >
+                      {kpi.muted ? '첫 리뷰 남기기' : '리뷰 남기기'}
+                    </a>
+                  )}
                   {kpi.caption && <span className="text-[11px] text-faint">{kpi.caption}</span>}
                 </span>
 
@@ -352,6 +371,13 @@ export function LotHeroSection({
             )
           })}
         </DividerGrid>
+      )}
+
+      {!guide && lot.infoUpdatedAt && (
+        <p className="m-0 text-[12px] text-muted-foreground">
+          <time dateTime={lot.infoUpdatedAt}>{lot.infoUpdatedAt}</time>에 갱신한 자료입니다. 요금은
+          바뀌었을 수 있으니 현장 안내를 확인하세요.
+        </p>
       )}
 
       {/* 연필이 무엇인지 한 번 말해 준다. 아이콘만으로는 신고인지 수정인지 모른다.

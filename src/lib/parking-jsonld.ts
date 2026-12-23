@@ -1,7 +1,7 @@
 import { generateFaqItems } from '@/lib/faq-generator'
+import { isConfirmedFree, isUnconfirmedFree } from '@/lib/free-parking'
 import { getParkingOgImageUrl } from '@/lib/og-image'
 import { isUnsetTimeRange, pricingLabel } from '@/lib/parking-display'
-import { isAllDayFree } from '@/lib/parking-fee'
 import type { ParkingRegion } from '@/lib/parking-regions'
 import { parkingPath } from '@/lib/slug'
 import { getVerifiedParkingGuide, type VerifiedParkingGuide } from '@/lib/verified-parking-guides'
@@ -10,7 +10,7 @@ import type { ParkingLot } from '@/types/parking'
 const SITE_URL = 'https://easy-parking.xyz'
 
 export function buildParkingDetailTitle(
-  lot: Pick<ParkingLot, 'name' | 'pricing'>,
+  lot: Pick<ParkingLot, 'id' | 'type' | 'name' | 'pricing'>,
   options: { guide?: VerifiedParkingGuide; visitCheck?: { topic: string } } = {},
 ): string {
   const { guide, visitCheck } = options
@@ -22,7 +22,7 @@ export function buildParkingDetailTitle(
   if (visitCheck) {
     return `${lot.name} 요금·운영시간 · ${visitCheck.topic} (2026) | 쉬운주차장`
   }
-  return isAllDayFree(lot.pricing)
+  return isConfirmedFree(lot)
     ? `${lot.name} 무료 주차·운영시간·난이도 (2026) | 쉬운주차장`
     : `${lot.name} 요금·운영시간·주차 난이도 (2026) | 쉬운주차장`
 }
@@ -80,7 +80,8 @@ export function buildParkingLotJsonLd(
 ) {
   const openingHours = buildOpeningHours(lot.operatingHours)
   const guide = getVerifiedParkingGuide(lot.id)
-  const feeLabel = pricingLabel(guide?.pricing ?? lot.pricing)
+  // 조건을 모르는 무료 표기는 검색엔진에 무료라고 알리지 않는다
+  const feeLabel = isUnconfirmedFree(lot) ? null : pricingLabel(guide?.pricing ?? lot.pricing)
   return {
     '@context': 'https://schema.org',
     '@type': ['LocalBusiness', 'ParkingFacility'],

@@ -6,12 +6,13 @@ function dl(
   id: string,
   score: number | null,
   reliability: ParkingLot['difficulty']['reliability'],
+  reviewCount = 3,
 ): DestinationLot {
   return {
     lot: {
       id,
       name: id,
-      difficulty: { score, reviewCount: 0, reliability },
+      difficulty: { score, reviewCount, reliability },
     } as unknown as ParkingLot,
     distanceM: 100,
     walkMinutes: 2,
@@ -30,6 +31,9 @@ describe('pickEasiest', () => {
       dl('e', 3.6, 'confirmed'),
     ])
     expect(picks.map((p) => p.lot.id)).toEqual(['d', 'e'])
+  })
+  it('점수가 높아도 리뷰가 3건 미만이면 추천하지 않는다', () => {
+    expect(pickEasiest([dl('one', 5, 'estimated', 1), dl('two', 5, 'confirmed', 2)])).toEqual([])
   })
   it('실제 신호가 하나도 없으면 빈 배열 → 섹션 미렌더', () => {
     expect(pickEasiest([dl('a', 4.5, 'structural')])).toEqual([])

@@ -2,14 +2,10 @@ import { createServerFn } from '@tanstack/react-start'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/db'
 import { type EditorialGuide, getEditorialGuide } from '@/lib/editorial-guides'
-import { isAllDayFree } from '@/lib/parking-fee'
+import { isConfirmedFree } from '@/lib/free-parking'
 import type { Destination, DestinationLot } from '@/types/parking'
-import {
-  type DestinationLotRow,
-  type DestinationRow,
-  rowToDestination,
-  rowToDestinationLot,
-} from './transforms'
+import { loadDestinationLots } from './destination-lots'
+import { type DestinationRow, rowToDestination } from './transforms'
 
 export interface GuideReviewSnippet {
   id: number
@@ -52,23 +48,12 @@ export const fetchEditorialGuideData = createServerFn({ method: 'GET' })
       ...new Set([...guide.picks.map((pick) => pick.lotId), ...guide.comparisonLotIds]),
     ]
 
-    const [destRows, lotRows, reviewRows] = await Promise.all([
+    const [destRows, lots, reviewRows] = await Promise.all([
       db.all(
         sql`SELECT id, name, slug, category, lat, lng, address, lot_count, free_count, published_at, source
             FROM destinations WHERE id = ${guide.destinationId} LIMIT 1`,
       ),
-      db.all(
-        sql`SELECT p.*,
-              s.final_score AS avg_score,
-              COALESCE(s.review_count, 0) AS review_count,
-              s.reliability,
-              dl.distance_m, dl.walk_minutes, dl.rank, dl.evidence
-            FROM destination_lots dl
-            JOIN parking_lots p ON p.id = dl.parking_lot_id
-            LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-            WHERE dl.destination_id = ${guide.destinationId}
-            ORDER BY dl.rank ASC`,
-      ),
+      loadDestinationLots(guide.destinationId),
       targetLotIds.length > 0
         ? db.all(
             sql`SELECT r.id, r.parking_lot_id, p.name AS lot_name, r.overall_score, r.comment, r.created_at
@@ -90,7 +75,6 @@ export const fetchEditorialGuideData = createServerFn({ method: 'GET' })
     if (!destRow) return null
 
     const dest = rowToDestination(destRow)
-    const lots = (lotRows as unknown as DestinationLotRow[]).map(rowToDestinationLot)
     const reviews: GuideReviewSnippet[] = (reviewRows as unknown as GuideReviewRow[]).map((r) => ({
       id: r.id,
       parkingLotId: r.parking_lot_id,
@@ -105,7 +89,7 @@ export const fetchEditorialGuideData = createServerFn({ method: 'GET' })
       dest: {
         ...dest,
         lotCount: lots.length,
-        freeCount: lots.filter(({ lot }) => isAllDayFree(lot.pricing)).length,
+        freeCount: lots.filter(({ lot }) => isConfirmedFree(lot)).length,
       },
       lots,
       reviews,

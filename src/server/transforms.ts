@@ -56,6 +56,7 @@ export interface ParkingLotRow {
   review_count: number
   reliability: string | null
   verified_source: string | null
+  updated_at?: string | null
   ai_summary?: string | null
   ai_summary_updated_at?: string | null
   ai_tip_pricing?: string | null
@@ -115,6 +116,7 @@ export function rowToParkingLot(row: ParkingLotRow): ParkingLot {
     phone: row.phone ?? undefined,
     paymentMethods: row.payment_methods ?? undefined,
     notes: row.notes ?? undefined,
+    infoUpdatedAt: row.updated_at?.match(/^\d{4}-\d{2}-\d{2}/)?.[0],
     poiTags: row.poi_tags ? JSON.parse(row.poi_tags) : undefined,
     curationTag: row.curation_tag as ParkingLot['curationTag'],
     curationReason: row.curation_reason ?? undefined,

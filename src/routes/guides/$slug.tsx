@@ -22,6 +22,8 @@ import type { DestinationLot } from '@/types/parking'
 
 export const Route = createFileRoute('/guides/$slug')({
   loader: async ({ params }) => {
+    // 없는 주소는 서버 함수의 형식 검사에 걸려 500 이 되기 전에 404 로 끝낸다
+    if (!getEditorialGuide(params.slug)) throw notFound()
     const data = await fetchEditorialGuideData({ data: { slug: params.slug } })
     if (!data) throw notFound()
     return data

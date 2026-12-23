@@ -55,6 +55,29 @@ const EARTH_R = 6371000
 // "송파근린공원주차장 / 송파근린공원 공영주차장"(324면, 62m) 이 빠져나가 라이브에 둘 다 실렸다
 const TWIN_RADIUS_M = 100
 
+// 출처가 다르면 면수도 좌표도 조금씩 다르다. 성수역 3번출구 앞 노상공영은 46면/69면으로 두 번 들어와 있다
+const SAME_NAME_RADIUS_M = 150
+
+/** 이름 비교용. 괄호는 남긴다 — 「서구청주차장(지상)/(타워)」는 다른 곳이다 */
+function nameKey(name: string): string {
+  return name.replace(/\s|주차장|공영|민영|노상|노외|유료/g, '')
+}
+
+/** 데이터 출처. 공공데이터끼리는 이름이 같아도 구간이 나뉜 다른 주차장일 수 있어 이름으로 묶지 않는다 */
+function sourceOf(id: string): string {
+  return id.match(/^[A-Z]+(?=-)/)?.[0] ?? 'public'
+}
+
+function isSameNameTwin(a: CandidateLot, b: CandidateLot): boolean {
+  const key = nameKey(a.name)
+  return (
+    sourceOf(a.id) !== sourceOf(b.id) &&
+    key.length >= 2 &&
+    key === nameKey(b.name) &&
+    distanceMeters(a.lat, a.lng, b.lat, b.lng) <= SAME_NAME_RADIUS_M
+  )
+}
+
 /** 두 좌표 사이 직선거리(m). 하버사인 */
 export function distanceMeters(aLat: number, aLng: number, bLat: number, bLng: number): number {
   const toRad = (d: number) => (d * Math.PI) / 180
@@ -73,14 +96,14 @@ export function hasUsableData(lot: CandidateLot): boolean {
 
 /**
  * 같은 주차장이 KA-/공공데이터 id 로 두 번 들어오는 것을 막는다 (기획 R-1).
- * 좌표 소수 4자리(약 11m)와 면수가 같으면 같은 주차장으로 본다.
- * 공공데이터 id 를 남기고 KA-/NV- 를 버린다. 버린 쌍은 twins 로 돌려준다.
+ * 100m 안에 면수가 같거나, 출처가 다른데 150m 안에 이름이 같으면 같은 주차장으로 본다.
+ * 공공데이터 id 를 남기고 지도 서비스 쪽을 버린다. 버린 쌍은 twins 로 돌려준다.
  */
 export function dedupeTwins(lots: CandidateLot[]): {
   kept: CandidateLot[]
   twins: [string, string][]
 } {
-  const isPublic = (id: string) => !/^(KA|NV)-/.test(id)
+  const isPublic = (id: string) => sourceOf(id) === 'public'
   const kept: CandidateLot[] = []
   const twins: [string, string][] = []
   for (const lot of lots) {
@@ -89,17 +112,20 @@ export function dedupeTwins(lots: CandidateLot[]): {
     // 324면 쌍이 12m 차이로 4자리 좌표 비교를 빠져나갔다.
     const i = kept.findIndex(
       (k) =>
-        k.totalSpaces > 0 &&
-        k.totalSpaces === lot.totalSpaces &&
-        distanceMeters(k.lat, k.lng, lot.lat, lot.lng) <= TWIN_RADIUS_M,
+        (k.totalSpaces > 0 &&
+          k.totalSpaces === lot.totalSpaces &&
+          distanceMeters(k.lat, k.lng, lot.lat, lot.lng) <= TWIN_RADIUS_M) ||
+        isSameNameTwin(k, lot),
     )
     if (i < 0) {
       kept.push(lot)
       continue
     }
     const prev = kept[i]
-    // 둘 중 공공데이터 쪽을 남긴다. 둘 다 아니면 먼저 온 것을 남긴다
-    if (!isPublic(prev.id) && isPublic(lot.id)) {
+    // 둘 중 공공데이터 쪽을 남긴다. 둘 다 아니면 면수를 아는 쪽, 그다음 먼저 온 것을 남긴다
+    const richer =
+      isPublic(prev.id) === isPublic(lot.id) && !prev.totalSpaces && lot.totalSpaces > 0
+    if ((!isPublic(prev.id) && isPublic(lot.id)) || richer) {
       kept[i] = lot
       twins.push([lot.id, prev.id])
     } else {

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, notFound, Outlet, redirect } from '@tanstack/react-router'
+import { isUnconfirmedFree } from '@/lib/free-parking'
 import { getEvidencedScore } from '@/lib/geo-utils'
 import { DEFAULT_FIELD_SOURCES, stripUnverifiedEdits } from '@/lib/lot-field-groups'
 import { getParkingOgImageUrl } from '@/lib/og-image'
@@ -96,7 +97,7 @@ export const Route = createFileRoute('/wiki/$slug')({
     const pricing = formatPricing(lot.pricing)
     // 모르는 값은 설명에서 뺀다. 화면은 칸을 비우지 않고 "정보 없음"을 남기지만,
     // 검색 결과 설명은 길이가 한정돼 있어 없는 정보를 적을 자리가 아깝다.
-    const pricingDesc = pricing.isUnknown ? null : pricing.primary
+    const pricingDesc = pricing.isUnknown || isUnconfirmedFree(lot) ? null : pricing.primary
     const score = getEvidencedScore(lot.difficulty)
     const facts = [score !== null ? `주차 난이도 ${score.toFixed(1)}` : null, pricingDesc]
       .filter((v) => v !== null)

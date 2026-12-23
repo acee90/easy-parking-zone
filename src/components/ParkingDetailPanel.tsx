@@ -14,7 +14,8 @@ import { useEffect, useState } from 'react'
 import { ParkingActionGroup } from '@/components/ParkingActionGroup'
 import { ParkingReputationSections } from '@/components/ParkingReputationSections'
 import { Badge } from '@/components/ui/badge'
-import { getReliabilityBadge } from '@/lib/geo-utils'
+import { isUnconfirmedFree } from '@/lib/free-parking'
+import { getBeginnerBadge, getReliabilityBadge } from '@/lib/geo-utils'
 import { FIELD_GROUPS, type FieldSources } from '@/lib/lot-field-groups'
 import {
   formatOperatingHours,
@@ -36,6 +37,7 @@ interface ParkingDetailPanelProps {
 
 export function ParkingDetailPanel({ lot }: ParkingDetailPanelProps) {
   const score = lot.difficulty.score
+  const beginnerBadge = getBeginnerBadge(lot.difficulty)
   const reliabilityBadge = getReliabilityBadge(lot.difficulty.reliability)
   const verifiedGuide = getVerifiedParkingGuide(lot.id)
   const summary = verifiedGuide?.summary ?? lot.aiSummary
@@ -93,16 +95,20 @@ export function ParkingDetailPanel({ lot }: ParkingDetailPanelProps) {
                     (verifiedGuide?.pricing.isFree ?? lot.pricing.isFree) ? 'default' : 'outline'
                   }
                 >
-                  {(verifiedGuide?.pricing.isFree ?? lot.pricing.isFree) ? '무료' : '유료'}
+                  {isUnconfirmedFree(lot)
+                    ? '무료 표기 · 조건 확인'
+                    : (verifiedGuide?.pricing.isFree ?? lot.pricing.isFree)
+                      ? '무료'
+                      : '유료'}
                 </Badge>
                 <Badge variant="outline">{lot.type}</Badge>
-                {score !== null && score >= 4.0 && (
+                {beginnerBadge === 'easy' && (
                   <Badge className="gap-1 bg-green-100 text-green-700 hover:bg-green-100">
                     <ThumbsUp className="size-3" />
                     초보 추천
                   </Badge>
                 )}
-                {score !== null && score < 2.0 && (
+                {beginnerBadge === 'hard' && (
                   <Badge variant="destructive" className="gap-1">
                     <Flame className="size-3" />
                     초보 주의

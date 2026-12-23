@@ -35,7 +35,7 @@ const DIFFICULTY_OPTIONS: {
   label: string
   desc: string
 }[] = [
-  { key: 'easy', icon: '😊', label: '초보추천', desc: '4.0~5.0점' },
+  { key: 'easy', icon: '😊', label: '쉬움', desc: '4.0~5.0점' },
   { key: 'decent', icon: '🙂', label: '무난', desc: '3.3~3.9점' },
   { key: 'normal', icon: '😐', label: '보통', desc: '2.7~3.2점' },
   { key: 'bad', icon: '😕', label: '별로', desc: '2.0~2.6점' },

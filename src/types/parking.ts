@@ -36,6 +36,7 @@ export interface ParkingLot {
   phone?: string
   paymentMethods?: string
   notes?: string // 특기사항
+  infoUpdatedAt?: string // 우리 자료를 마지막으로 갱신한 날 (YYYY-MM-DD). 운영기관의 기준일이 아니다
   poiTags?: string[] // POI 태그 (e.g. ['서울역', '용산역'])
   curationTag?: 'hell' | 'easy' | null // 큐레이션 태그
   curationReason?: string // 큐레이션 사유
@@ -94,7 +95,7 @@ export interface NearbyPlaceInfo {
 }
 
 export interface DifficultyFilter {
-  easy: boolean // 😊 초보추천 (4.0-5.0)
+  easy: boolean // 😊 쉬움 (4.0-5.0)
   decent: boolean // 🙂 무난 (3.3-3.9)
   normal: boolean // 😐 보통 (2.7-3.2)
   bad: boolean // 😕 별로 (2.0-2.6)

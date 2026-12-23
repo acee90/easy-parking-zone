@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DestinationLot, ParkingLot } from '@/types/parking'
@@ -81,5 +81,28 @@ describe('목적지 비교표의 쉬움 점수', () => {
       '추정먼곳',
       '어려움',
     ])
+  })
+})
+
+describe('목적지 비교표의 무료 표기와 펼치기', () => {
+  const free = { isFree: true, baseTime: 0, baseFee: 0, extraTime: 0, extraFee: 0 }
+  const freeLot = (id: string, distanceM: number): DestinationLot => {
+    const base = dl(id, distanceM, null, 'none')
+    return { ...base, lot: { ...base.lot, pricing: free } }
+  }
+
+  it('싼 순: 확인된 무료 → 유료 → 조건을 모르는 무료 표기', () => {
+    const lots = [freeLot('KA-1', 10), dl('paid', 20, null, 'none'), freeLot('152-1-1', 30)]
+    expect(sortLots(lots, 'cheap').map((x) => x.lot.id)).toEqual(['152-1-1', 'paid', 'KA-1'])
+    expect(sortLots(lots, 'free').map((x) => x.lot.id)).toEqual(['152-1-1'])
+  })
+
+  it('20곳까지만 먼저 그리고 나머지는 눌러서 편다', () => {
+    const lots = Array.from({ length: 25 }, (_, i) => dl(`lot-${i}`, i, null, 'none'))
+    render(<DestinationLotList lots={lots} />)
+    expect(within(screen.getByRole('table')).queryByText('lot-20')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '나머지 5곳 더 보기' }))
+    expect(within(screen.getByRole('table')).getByText('lot-24')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /더 보기/ })).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { SectionShell } from '@/components/wiki/SectionShell'
-import { isAllDayFree } from '@/lib/parking-fee'
+import { isConfirmedFree, isUnconfirmedFree } from '@/lib/free-parking'
 import type { Destination, DestinationLot } from '@/types/parking'
 
 export interface DestinationFaqItem {
@@ -19,10 +19,11 @@ export function buildDestinationFaq(
 ): DestinationFaqItem[] {
   const items: DestinationFaqItem[] = []
   const nearest = lots[0]
+  const unconfirmed = lots.filter((dl) => isUnconfirmedFree(dl.lot)).length
 
   if (dest.freeCount > 0) {
     const names = lots
-      .filter((dl) => isAllDayFree(dl.lot.pricing))
+      .filter((dl) => isConfirmedFree(dl.lot))
       .slice(0, 3)
       .map((dl) => dl.lot.name)
     items.push({
@@ -32,7 +33,10 @@ export function buildDestinationFaq(
   } else if (lots.length > 0) {
     items.push({
       q: `${dest.name} 근처에 무료 주차장이 있나요?`,
-      a: `저희가 확인한 반경 1km 안의 ${lots.length}곳 중에는 무료로 표기된 곳이 없습니다.`,
+      a:
+        unconfirmed > 0
+          ? `반경 1km 안의 ${lots.length}곳 중 무료로 확인된 곳은 없습니다. ${unconfirmed}곳은 무료로 표기돼 있지만 이용 조건을 확인하지 못했습니다.`
+          : `저희가 확인한 반경 1km 안의 ${lots.length}곳 중에는 무료로 표기된 곳이 없습니다.`,
     })
   }
 

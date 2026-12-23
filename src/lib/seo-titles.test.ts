@@ -62,9 +62,18 @@ describe('검색 의도 타이틀 및 JSON-LD 이미지', () => {
     expect(
       buildParkingDetailTitle({
         ...baseLot,
+        id: '152-1-000001',
         pricing: { isFree: true, baseTime: 0, baseFee: 0, extraTime: 0, extraFee: 0 },
       }),
     ).toBe('테스트 주차장 무료 주차·운영시간·난이도 (2026) | 쉬운주차장')
+    // 지도 서비스의 무료 표기는 조건을 몰라 제목에서 무료라고 하지 않는다
+    expect(
+      buildParkingDetailTitle({
+        ...baseLot,
+        id: 'KA-1',
+        pricing: { isFree: true, baseTime: 0, baseFee: 0, extraTime: 0, extraFee: 0 },
+      }),
+    ).toBe('테스트 주차장 요금·운영시간·주차 난이도 (2026) | 쉬운주차장')
     expect(buildParkingDetailTitle(baseLot, { visitCheck: { topic: '나선형 진입로' } })).toBe(
       '테스트 주차장 요금·운영시간 · 나선형 진입로 (2026) | 쉬운주차장',
     )

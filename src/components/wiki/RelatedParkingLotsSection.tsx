@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { isUnconfirmedFree } from '@/lib/free-parking'
 import { getDistance } from '@/lib/geo-utils'
 import { formatDistanceLabel } from '@/lib/parking-display'
 import { walkMinutes } from '@/lib/parking-fee'
@@ -8,7 +9,8 @@ import type { ParkingLot } from '@/types/parking'
 
 /** 예상요금 셀 — 계산 불가면 숫자를 지어내지 않는다. 목적지 페이지(#166)도 같은 셀을 쓴다 */
 export function EstimatedFee({ lot, minutes = 60 }: { lot: ParkingLot; minutes?: number }) {
-  const fee = estimateLotFee(lot, minutes)
+  // 조건을 모르는 무료 표기는 0원이라고 단언하지 않는다
+  const fee = isUnconfirmedFree(lot) ? null : estimateLotFee(lot, minutes)
   // 요금 정보가 모자라 계산할 수 없는 칸. 「확인 필요」 글자가 표를 채우면 할 일처럼 읽힌다 (D-5)
   if (fee === null)
     return (
@@ -24,6 +26,7 @@ export function EstimatedFee({ lot, minutes = 60 }: { lot: ParkingLot; minutes?:
 export function PricingCell({ lot }: { lot: ParkingLot }) {
   const guide = getVerifiedParkingGuide(lot.id)
   const { isFree, baseTime, baseFee, extraTime, extraFee } = guide?.pricing ?? lot.pricing
+  if (isUnconfirmedFree(lot)) return <span className="text-ink-2">무료 표기 · 이용 조건 확인</span>
   if (isFree)
     return estimateLotFee(lot, 60) === 0 ? (
       <span className="font-medium text-green-700">무료</span>

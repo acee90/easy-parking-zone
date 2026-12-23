@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { EstimatedFee, PricingCell } from '@/components/wiki/RelatedParkingLotsSection'
 import { SectionShell } from '@/components/wiki/SectionShell'
+import { isConfirmedFree, isUnconfirmedFree } from '@/lib/free-parking'
 import { getDifficultyIcon, getEvidencedScore } from '@/lib/geo-utils'
 import { isAllDayFree } from '@/lib/parking-fee'
 import { makeParkingSlug } from '@/lib/slug'
@@ -22,6 +23,14 @@ function hasPricing(dl: DestinationLot): boolean {
   return p.isFree ? isAllDayFree(p) : p.baseTime > 0
 }
 
+/** 「싼 순」에 쓰는 요금. 조건을 모르는 무료 표기는 0원으로 치지 않고 요금 모름과 같이 뒤에 둔다 */
+function sortFee({ lot }: DestinationLot): number | null {
+  return isUnconfirmedFree(lot) ? null : estimateLotFee(lot, 60)
+}
+
+/** 처음에 펼쳐 두는 수. 도심은 한 역에 200곳이 넘는다 */
+export const INITIAL_ROWS = 20
+
 /** 「쉬운 순」 묶음. 후기로 어렵다고 확인된 곳(2.7점 미만)은 아직 모르는 곳보다 뒤에 둔다 */
 function easyGroup(score: number | null): number {
   if (score === null) return 1
@@ -35,8 +44,8 @@ export function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[]
       return arr.sort((a, b) => a.distanceM - b.distanceM)
     case 'cheap':
       return arr.sort((a, b) => {
-        const fa = estimateLotFee(a.lot, 60)
-        const fb = estimateLotFee(b.lot, 60)
+        const fa = sortFee(a)
+        const fb = sortFee(b)
         if (fa === null && fb === null) return a.distanceM - b.distanceM
         if (fa === null) return 1
         if (fb === null) return -1
@@ -49,9 +58,7 @@ export function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[]
         return easyGroup(sa) - easyGroup(sb) || (sb ?? 0) - (sa ?? 0) || a.distanceM - b.distanceM
       })
     case 'free':
-      return arr
-        .filter((dl) => isAllDayFree(dl.lot.pricing))
-        .sort((a, b) => a.distanceM - b.distanceM)
+      return arr.filter((dl) => isConfirmedFree(dl.lot)).sort((a, b) => a.distanceM - b.distanceM)
   }
 }
 
@@ -64,13 +71,16 @@ export function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[]
  */
 export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
   const [sort, setSort] = useState<SortKey>('near')
+  const [expanded, setExpanded] = useState(false)
   const sorted = useMemo(() => sortLots(lots, sort), [lots, sort])
+  const visible = expanded ? sorted : sorted.slice(0, INITIAL_ROWS)
 
   const anyPricing = lots.some(hasPricing)
   const anySpaces = lots.some((dl) => dl.lot.totalSpaces > 0)
   const anyScore = lots.some((dl) => getEvidencedScore(dl.lot.difficulty) !== null)
   const noPricingCount = lots.filter((dl) => !hasPricing(dl)).length
-  const freeCount = lots.filter((dl) => isAllDayFree(dl.lot.pricing)).length
+  const freeCount = lots.filter((dl) => isConfirmedFree(dl.lot)).length
+  const unconfirmedCount = lots.filter((dl) => isUnconfirmedFree(dl.lot)).length
   const verified = lots.flatMap(({ lot }) => {
     const guide = getVerifiedParkingGuide(lot.id)
     return guide ? [{ lot, guide }] : []
@@ -131,7 +141,7 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
 
       {/* 모바일: 카드 목록 */}
       <ul className="m-0 flex list-none flex-col divide-y divide-zinc-100 p-0 md:hidden">
-        {sorted.map((dl) => {
+        {visible.map((dl) => {
           const { lot } = dl
           const score = getEvidencedScore(lot.difficulty)
           return (
@@ -185,7 +195,7 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100">
-            {sorted.map((dl) => {
+            {visible.map((dl) => {
               const { lot } = dl
               const score = getEvidencedScore(lot.difficulty)
               return (
@@ -239,9 +249,21 @@ export function DestinationLotList({ lots }: { lots: DestinationLot[] }) {
         </table>
       </div>
 
-      <p className="mt-3 mb-0 text-[11px] text-faint">
+      {visible.length < sorted.length && (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="mt-3 min-h-11 w-full cursor-pointer rounded-lg bg-zinc-100 px-4 text-[14px] font-semibold text-ink transition-colors hover:text-primary"
+        >
+          나머지 {sorted.length - visible.length}곳 더 보기
+        </button>
+      )}
+
+      <p className="mt-3 mb-0 text-[12px] text-muted-foreground">
         거리는 직선거리 기준이며 실제 보행 경로와 다를 수 있습니다.
         {noPricingCount > 0 && ` 요금 정보가 없는 ${noPricingCount}곳은 요금 칸을 비워 두었습니다.`}
+        {unconfirmedCount > 0 &&
+          ` 「무료 표기」 ${unconfirmedCount}곳은 이용객 전용이거나 요금이 빠졌을 수 있어 무료 수에 넣지 않았습니다.`}
       </p>
     </SectionShell>
   )

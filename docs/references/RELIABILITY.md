@@ -6,6 +6,14 @@
 - D1에서 데이터를 삭제하는 마이그레이션은 적용 전 Time Travel 복구 지점과 보존 대상 건수를 확보한다. 적용 후 건수와 `PRAGMA foreign_key_check` 결과를 대조한다.
 - 이전 마이그레이션이 운영 이력에 미적용으로 표시되면 실제 스키마와 대조한 뒤 이번 배포에 필요한 파일만 적용한다.
 
+## 목적지 주변 주차장 다시 계산
+
+`/near` 페이지의 목록은 `destination_lots`에 미리 계산해 둔 값이다. 주차장을 대량으로 추가·병합·삭제하거나 좌표를 고친 뒤에는 다시 계산한다. 하지 않으면 새 주차장이 역 페이지에 나오지 않는다 (2026-09-04에 추가한 약 15,800곳이 12월까지 빠져 있었다).
+
+1. `bun scripts/near/recompute-destination-lots.ts --out=/tmp/destination-lots.sql`: 운영 D1을 읽어(약 7만 행) 바뀐 행만 SQL로 만든다. 가이드가 가리키는 주차장이 반경 1km를 벗어나면 SQL을 만들지 않고 멈추므로, 가이드 본문을 먼저 고친다.
+2. `npx wrangler d1 execute parking-db --remote --file=/tmp/destination-lots.sql`
+3. 화면에는 목록 캐시 1시간, `/near` 목차 캐시 24시간 뒤까지 옛 값이 남을 수 있다. 바로 바꾸려면 `destination-lots-v1`, `destination-directory-v2` 캐시 키의 버전을 올려 배포한다.
+
 ## 주차장 사이트맵
 
 - 제출 주소는 `https://easy-parking.xyz/sitemap-pages.xml` 하나다(`/sitemap.xml`은 호환성을 위해 동일한 XML로 응답). 2026-12-13에는 홈에 직접 연결한 공식 안내 10곳과 이용자 후기 기반 안내 11곳으로 시작했다. 2026-12-20에 홈, 전체 목록, 지역 허브, 목적지 페이지(`/near/…`)를 다시 넣었다. 2026-12-21에 핵심 목적지 주차 가이드 목록(`/guides`)과 가이드 13편(`/guides/…`)을 추가했다. 목적지 주소는 작은 `destinations` 테이블 한 번 조회로 만들고, 조회가 실패해도 나머지 주소로 응답한다. 주차장 상세페이지는 공식 안내, 방문 전 확인할 점, 실사용자 리뷰, 저장된 요약·큐레이션 문구가 있는 경우에만 `index, follow`를 허용하고 순수 공공데이터 상세는 `noindex, follow`로 유지한다.

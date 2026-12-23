@@ -14,8 +14,8 @@ import {
   getDestinationCanonicalUrl,
 } from '@/lib/destination-jsonld'
 import { getEditorialGuideByDestinationId } from '@/lib/editorial-guides'
+import { isConfirmedFree } from '@/lib/free-parking'
 import { destinationOgImagePath, getDestinationOgImageUrl } from '@/lib/og-image'
-import { isAllDayFree } from '@/lib/parking-fee'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { SITE_SEO_NAME } from '@/lib/site'
 import { parseDestinationIdFromSlug } from '@/lib/slug'
@@ -50,7 +50,7 @@ export const Route = createFileRoute('/near/$slug')({
       dest: {
         ...dest,
         lotCount: lots.length,
-        freeCount: lots.filter(({ lot }) => isAllDayFree(lot.pricing)).length,
+        freeCount: lots.filter(({ lot }) => isConfirmedFree(lot)).length,
       },
       lots,
       nearby,

@@ -65,6 +65,24 @@ describe('dedupeTwins', () => {
     })
     expect(dedupeTwins([ka, nv]).kept).toHaveLength(1)
   })
+  it('출처가 다르고 이름이 같으면 면수가 달라도 150m 안에서 같은 주차장이다', () => {
+    const { kept } = dedupeTwins([
+      lot({ id: 'KA-1', name: '성수역3번출구앞 노상공영주차장', totalSpaces: 46 }),
+      lot({ id: 'MODU-1', name: '성수역 3번출구 앞 노상 공영 주차장', totalSpaces: 69 }),
+    ])
+    expect(kept.map((l) => l.id)).toEqual(['KA-1'])
+  })
+
+  it('이름이 같아도 공공데이터끼리거나 괄호 표기가 다르면 묶지 않는다', () => {
+    expect(
+      dedupeTwins([
+        lot({ id: '176-2-1', name: '서구청주차장', totalSpaces: 118 }),
+        lot({ id: '176-2-2', name: '서구청주차장', totalSpaces: 143 }),
+        lot({ id: 'KA-2', name: '서구청주차장(타워)', totalSpaces: 90 }),
+      ]).kept,
+    ).toHaveLength(3)
+  })
+
   it('면수를 모르는 0면끼리는 묶지 않는다', () => {
     const a = lot({ id: 'KA-1', totalSpaces: 0 })
     const b = lot({ id: 'KA-2', totalSpaces: 0 })

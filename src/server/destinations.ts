@@ -18,22 +18,15 @@ import type {
 } from '@/types/parking'
 import { cachedJson } from './cache-json'
 import { loadCuratedLotLinks } from './curated-lots'
-import { ALL_DAY_FREE_SQL } from './parking-price-sql'
+import { loadDestinationLots } from './destination-lots'
 import {
   type DestinationLinkRow,
-  type DestinationLotRow,
   type DestinationRow,
   rowToDestination,
   rowToDestinationLink,
-  rowToDestinationLot,
 } from './transforms'
 
 const DEST_ID = /^D-\d{1,8}$/
-
-// 검색 자동완성도 현재 목록에 실제로 있는 종일 무료 주차장만 센다.
-const currentFreeCount = sql`(SELECT COUNT(*) FROM destination_lots dl
-  JOIN parking_lots p ON p.id = dl.parking_lot_id
-  WHERE dl.destination_id = d.id AND ${sql.raw(ALL_DAY_FREE_SQL)})`
 
 function validateDestinationId(input: { destinationId: string }) {
   if (!DEST_ID.test(input.destinationId)) throw new Error('invalid destinationId')
@@ -59,22 +52,7 @@ export const fetchDestination = createServerFn({ method: 'GET' })
 /** 비교표. 미리 계산된 destination_lots 를 rank 순으로 */
 export const fetchDestinationLots = createServerFn({ method: 'GET' })
   .inputValidator(validateDestinationId)
-  .handler(async ({ data }): Promise<DestinationLot[]> => {
-    const db = getDb()
-    const rows = await db.all(
-      sql`SELECT p.*,
-            s.final_score AS avg_score,
-            COALESCE(s.review_count, 0) AS review_count,
-            s.reliability,
-            dl.distance_m, dl.walk_minutes, dl.rank, dl.evidence
-          FROM destination_lots dl
-          JOIN parking_lots p ON p.id = dl.parking_lot_id
-          LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-          WHERE dl.destination_id = ${data.destinationId}
-          ORDER BY dl.rank ASC`,
-    )
-    return (rows as unknown as DestinationLotRow[]).map(rowToDestinationLot)
-  })
+  .handler(({ data }): Promise<DestinationLot[]> => loadDestinationLots(data.destinationId))
 
 /** 주차장 상세페이지의 "이 주차장으로 갈 수 있는 곳". idx_destination_lots_lot 을 탄다 */
 export const fetchDestinationsForLot = createServerFn({ method: 'GET' })
@@ -166,7 +144,7 @@ export const searchDestinations = createServerFn({ method: 'GET' })
     const db = getDb()
     const like = `%${core}%`
     const rows = await db.all(
-      sql`SELECT d.id, d.name, d.slug, d.category, d.address, d.lot_count, ${currentFreeCount} AS free_count,
+      sql`SELECT d.id, d.name, d.slug, d.category, d.address, d.lot_count, d.free_count,
             (SELECT p.address FROM destination_lots dl JOIN parking_lots p ON p.id = dl.parking_lot_id
               WHERE dl.destination_id = d.id ORDER BY dl.rank LIMIT 1) AS nearest_address
           FROM destinations d
@@ -179,13 +157,16 @@ export const searchDestinations = createServerFn({ method: 'GET' })
     return (rows as unknown as SummaryRow[]).map(rowToSummary)
   })
 
-/** /near 목록 페이지. 발행된 전부 (수백 건 규모라 페이지네이션 없음) */
+/**
+ * /near 목록 페이지. 발행된 전부 (수백 건 규모라 페이지네이션 없음).
+ * 개수는 목록을 다시 계산할 때만 바뀌므로 하루 캐시한다.
+ */
 export const fetchDestinationIndex = createServerFn({ method: 'GET' }).handler(
   async (): Promise<DestinationSummary[]> => {
-    return cachedJson('destination-directory-v1', 3600, async () => {
+    return cachedJson('destination-directory-v2', 86400, async () => {
       const db = getDb()
       const rows = await db.all(
-        sql`SELECT d.id, d.name, d.slug, d.category, d.address, d.lot_count, ${currentFreeCount} AS free_count,
+        sql`SELECT d.id, d.name, d.slug, d.category, d.address, d.lot_count, d.free_count,
             (SELECT p.address FROM destination_lots dl JOIN parking_lots p ON p.id = dl.parking_lot_id
               WHERE dl.destination_id = d.id ORDER BY dl.rank LIMIT 1) AS nearest_address
           FROM destinations d

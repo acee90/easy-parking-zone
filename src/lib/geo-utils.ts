@@ -33,7 +33,7 @@ export const DEFAULT_ZOOM = Number(import.meta.env.VITE_DEFAULT_ZOOM) || 17
 /** Difficulty score → 아이콘 (6단계) */
 export function getDifficultyIcon(score: number | null): string {
   if (score === null) return '🅿️' // 데이터 없음
-  if (score >= 4.0) return '😊' // 초보추천
+  if (score >= 4.0) return '😊' // 쉬움
   if (score >= 3.3) return '🙂' // 무난
   if (score >= 2.7) return '😐' // 보통
   if (score >= 2.0) return '😕' // 별로
@@ -55,7 +55,7 @@ export function getDifficultyColor(score: number | null): string {
 /** Difficulty score to label (6단계) */
 export function getDifficultyLabel(score: number | null): string {
   if (score === null) return '데이터 없음'
-  if (score >= 4.0) return '초보추천'
+  if (score >= 4.0) return '쉬움'
   if (score >= 3.3) return '무난'
   if (score >= 2.7) return '보통'
   if (score >= 2.0) return '별로'
@@ -78,6 +78,21 @@ export function getEvidencedScore(difficulty: {
 }): number | null {
   const { score, reliability } = difficulty
   return reliability === 'confirmed' || reliability === 'estimated' ? score : null
+}
+
+/** 「초보 추천·주의」를 붙이는 데 필요한 최소 리뷰 수. 한두 건으로는 한 사람의 경험이 결론이 된다 */
+export const MIN_BADGE_REVIEWS = 3
+
+/** 「초보 추천·주의」 판정. 점수가 있어도 리뷰가 모자라면 null — 점수만 보여 준다 */
+export function getBeginnerBadge(difficulty: {
+  score: number | null
+  reviewCount: number
+  reliability?: Reliability
+}): 'easy' | 'hard' | null {
+  const score = getEvidencedScore(difficulty)
+  if (score === null || difficulty.reviewCount < MIN_BADGE_REVIEWS) return null
+  if (score >= 4.0) return 'easy'
+  return score < 2.0 ? 'hard' : null
 }
 
 /** 신뢰도 등급 → 뱃지 표시 정보 (null = 뱃지 불필요) */

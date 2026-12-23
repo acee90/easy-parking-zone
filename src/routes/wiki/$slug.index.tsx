@@ -1,6 +1,7 @@
 import { createFileRoute, getRouteApi, Link, useRouter } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { ParkingReputationSections } from '@/components/ParkingReputationSections'
+import { ReviewForm } from '@/components/parking-reputation/ReviewForm'
 import { AlternativeLotsSection } from '@/components/wiki/AlternativeLotsSection'
 import { DestinationsForLotSection } from '@/components/wiki/DestinationsForLotSection'
 import { FaqSection } from '@/components/wiki/FaqSection'
@@ -67,8 +68,8 @@ function WikiDetailPage() {
       expanded
       // 흰 시트 위 흰 카드는 경계가 안 보인다 (디자인 규칙 §8)
       bordered
-      // 리뷰가 먼저, 작성 폼은 그 뒤다 — 읽는 사람이 먼저 온다.
-      sections={['reviews', 'write']}
+      // 작성 폼은 히어로 바로 아래에 따로 있다
+      sections={['reviews']}
       initialReviews={reviews}
       initialTabCounts={tabCounts}
       viewAllSlug={slug}
@@ -151,8 +152,14 @@ function WikiDetailPage() {
             />
           </div>
 
+          {/* 리뷰를 모으는 게 이 사이트의 핵심이라 첫 정보 바로 아래에서 묻는다 (2026-12-23).
+              별을 고르기 전에는 질문과 별만 보여 정보 읽기를 막지 않는다. */}
+          <section id="write-review" aria-label="내 평가 남기기" className="scroll-mt-20">
+            <ReviewForm parkingLotId={lot.id} onSubmitted={() => router.invalidate()} />
+          </section>
+
           {/* 페이지 순서(2026-09-04): 요금·점수 히어로 → AI 후기 요약 → 실제 후기 → 일반 정보.
-              리뷰가 0건이면 빈 리뷰·작성 폼보다 기본 정보·시간별 요금표·위치를 먼저 보여준다. */}
+              리뷰가 0건이면 목록을 그리지 않고 기본 정보·시간별 요금표·위치만 보여준다. */}
 
           {verifiedGuide && <VerifiedParkingGuideSection guide={verifiedGuide} />}
 
@@ -206,7 +213,6 @@ function WikiDetailPage() {
               {facilitySection}
               {feeCalculatorSection}
               {locationSection}
-              {reputationSection}
             </>
           )}
 

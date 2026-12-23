@@ -9,6 +9,9 @@ import { getEvidencedScore } from './geo-utils'
 import { getDestinationOgImageUrl } from './og-image'
 import { getParkingCanonicalUrl } from './parking-jsonld'
 
+/** 화면에 처음 펼쳐 두는 수와 맞춘다. 200곳을 모두 실으면 HTML 만 무거워진다 */
+const MAX_LIST_ITEMS = 20
+
 const SITE_URL = 'https://easy-parking.xyz'
 
 export function getDestinationCanonicalUrl(dest: Pick<Destination, 'slug'>): string {
@@ -36,6 +39,7 @@ export function buildDestinationDescription(dest: Destination, lots: Destination
 }
 
 export function buildDestinationJsonLd(dest: Destination, lots: DestinationLot[]) {
+  const listed = lots.slice(0, MAX_LIST_ITEMS)
   const url = getDestinationCanonicalUrl(dest)
   const place = {
     '@context': 'https://schema.org',
@@ -51,9 +55,9 @@ export function buildDestinationJsonLd(dest: Destination, lots: DestinationLot[]
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: `${dest.name} 근처 주차장`,
-    numberOfItems: lots.length,
+    numberOfItems: listed.length,
     itemListOrder: 'https://schema.org/ItemListOrderAscending',
-    itemListElement: lots.map((dl) => ({
+    itemListElement: listed.map((dl) => ({
       '@type': 'ListItem',
       position: dl.rank,
       item: {
