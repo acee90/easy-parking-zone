@@ -105,6 +105,12 @@ code {
   --color-faint: #a1a1aa;
   --color-accent-tint: #e9effc;
   --color-accent-ink: #1e40af;
+  /* 홈의 넓은 면. primary 를 넓게 깔면 눈이 부셔 채도를 낮춘 같은 계열을 쓴다 */
+  --color-slab: #33598f;
+  --color-slab-deep: #294a7a;
+  --color-slab-ink: #1a2f52;
+  --color-slab-soft: #a9c3e6;
+  --color-slab-car: #f2c94c;
   --color-good: #15803d;
   --color-good-tint: #e7f5ec;
   --color-warn: #b45309;

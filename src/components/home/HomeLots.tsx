@@ -32,7 +32,7 @@ function LeadLot({ lot, cheapest, moving }: { lot: HomeLot; cheapest: boolean; m
     <Link
       to="/wiki/$slug"
       params={{ slug: lot.slug }}
-      className="relative block min-h-[164px] overflow-hidden bg-primary px-5 py-3.5 text-white focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-white"
+      className="relative block min-h-[164px] overflow-hidden bg-slab px-5 py-3.5 text-white focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-white"
     >
       <HomeLotScene scene={lot.scene} moving={moving} />
       <span className="relative flex flex-col pr-[124px] max-[350px]:pr-[84px]">
@@ -133,7 +133,7 @@ function Lots({ area, moving }: { area: HomeArea; moving: boolean }) {
 
 const tab =
   'inline-flex h-12 shrink-0 cursor-pointer items-center gap-1.5 rounded-t-[10px] px-3.5 text-[16px] whitespace-nowrap focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ink'
-const tabOn = `${tab} bg-primary font-bold text-white`
+const tabOn = `${tab} bg-slab font-bold text-white`
 const tabOff = `${tab} font-semibold text-ink-2 hover:text-primary`
 
 /** 홈 첫 화면. 지역을 고르면 옮겨 가지 않고 그 자리에서 실제 주차장이 바뀐다 */
@@ -251,7 +251,7 @@ export function HomeLots({ stations }: { stations: Record<string, HomeStation> }
         <Lots key={isNearby ? NEARBY : selected} area={area} moving={moving} />
       ) : (
         isNearby && (
-          <div className="flex min-h-[164px] flex-col items-start justify-center gap-3 bg-primary px-5 py-4 text-white">
+          <div className="flex min-h-[164px] flex-col items-start justify-center gap-3 bg-slab px-5 py-4 text-white">
             <p role="status" className="m-0 text-[17px] font-semibold leading-[1.5]">
               {message}
             </p>
@@ -263,7 +263,7 @@ export function HomeLots({ stations }: { stations: Record<string, HomeStation> }
                   nearbyButton.current?.focus({ preventScroll: true })
                   locate()
                 }}
-                className="min-h-11 cursor-pointer rounded-[10px] bg-white px-4 text-[16px] font-bold text-primary"
+                className="min-h-11 cursor-pointer rounded-[10px] bg-white px-4 text-[16px] font-bold text-slab"
               >
                 다시 시도
               </button>

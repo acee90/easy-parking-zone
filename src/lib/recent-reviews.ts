@@ -1,4 +1,3 @@
-import { type ApproachPoint, getApproachPoints } from '@/lib/approach-points'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { makeParkingSlug } from '@/lib/slug'
 
@@ -20,8 +19,6 @@ export interface RecentReview {
   area: string
   score: number
   comment: string | null
-  /** 후기에서 분명하게 말한 진입·주차 상황. 없으면 점수를 크게 보여 준다 */
-  point: ApproachPoint | null
   /** YYYY-MM-DD, 한국 시간 */
   date: string
 }
@@ -47,7 +44,6 @@ export function toRecentReviews(rows: RecentReviewRow[], limit: number): RecentR
       area: shortArea(row.address),
       score: row.overall_score,
       comment: row.comment?.trim().replace(/\s+/g, ' ') || null,
-      point: getApproachPoints({ aiSummary: row.comment ?? undefined })[0] ?? null,
       date: new Date(Date.parse(`${row.created_at.replace(' ', 'T')}Z`) + 9 * 3600_000)
         .toISOString()
         .slice(0, 10),
