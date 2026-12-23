@@ -55,6 +55,21 @@ export function hourlyFee(lot: ParkingLot): HourlyFee {
   return { fee, text: won(fee), detail: parts.join(' · ') || undefined }
 }
 
+/**
+ * 여러 곳 가운데 싼 곳을 고를 때만 쓰는 1시간 환산값. 「30분 400원」처럼 이후 요금을 모르는 곳도
+ * 같은 요금이 이어진다고 보고 견준다. 화면에는 이 값을 쓰지 않는다.
+ * 무료 표기, 이용 제한, 처음만 무료인 곳은 견줄 수 없어 null 이다.
+ */
+export function plausibleHourlyRate(lot: ParkingLot): number | null {
+  const { fee } = hourlyFee(lot)
+  if (fee !== null) return fee
+  if (usageRestriction(lot) || isUnconfirmedFree(lot)) return null
+  const { isFree, baseTime, baseFee } = getVerifiedParkingGuide(lot.id)?.pricing ?? lot.pricing
+  if (isFree || !(baseTime > 0 && baseTime < 60) || !(baseFee > 0)) return null
+  const rate = Math.round((baseFee * 60) / baseTime)
+  return rate <= MAX_PLAUSIBLE_FEE ? rate : null
+}
+
 /** 1시간 요금을 아는 유료 주차장의 중간값. 첫 1시간이 0원인 유료도 센다. 3곳 미만이면 null */
 export function medianHourlyFee(lots: ParkingLot[]): { fee: number; count: number } | null {
   const fees = lots

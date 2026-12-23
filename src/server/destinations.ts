@@ -4,19 +4,26 @@
  * destinations 테이블에 등록된 목적지를 읽는다.
  * db.run() 은 로컬 miniflare 에서 rows 가 비므로 db.all() 만 쓴다.
  */
+import { env } from 'cloudflare:workers'
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { type SQL, sql } from 'drizzle-orm'
 import { getDb } from '@/db'
-import { toMapDots } from '@/lib/guide-fees'
 import { HOME_DESTINATIONS } from '@/lib/home-destinations'
+import { attachQuotes, type HomeArea, type LotQuotes, pickHomeArea } from '@/lib/home-lots'
+import { dedupeTwins, distanceMeters } from '@/lib/near/gate'
 import { type DestinationPoint, nearestDestinations } from '@/lib/near/nearby'
+import { walkMinutes } from '@/lib/parking-fee'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { coreQueryString } from '@/lib/search-query'
+import { latBandSql } from '@/server/geo-sql'
+import { checkRateLimit } from '@/server/rate-limit'
 import type {
   Destination,
   DestinationLink,
   DestinationLot,
   DestinationSummary,
+  ParkingLot,
 } from '@/types/parking'
 import { cachedJson } from './cache-json'
 import { loadCuratedLotLinks } from './curated-lots'
@@ -24,8 +31,10 @@ import { loadDestinationLots } from './destination-lots'
 import {
   type DestinationLinkRow,
   type DestinationRow,
+  type ParkingLotRow,
   rowToDestination,
   rowToDestinationLink,
+  rowToParkingLot,
 } from './transforms'
 
 const DEST_ID = /^D-\d{1,8}$/
@@ -180,44 +189,120 @@ export const fetchDestinationIndex = createServerFn({ method: 'GET' }).handler(
   },
 )
 
-export interface HomeStation {
+export interface HomeStation extends HomeArea {
   lotCount: number
-  /** 주변 주차장 전체의 위치. 역을 0,0 으로 두고 1km 를 1 로 줄인 좌표 */
-  dots: [number, number][]
 }
 
-/** 홈에 놓은 역들의 주변 주차장 수와 분포. 목적지 id 로 찾는다. 목록을 다시 계산할 때만 바뀐다 */
+/** 지역마다 크게 보여 주는 한 곳 아래에 놓는 주차장 수 */
+const HOME_ROWS = 3
+const NEARBY_ROWS = 7
+const NEARBY_RADIUS_M = 1000
+
+/** 주차장마다 글이 있는 가장 새 후기. 지운 후기가 오래 남지 않게 10분만 캐시한다 */
+function loadQuotes(): Promise<LotQuotes> {
+  return cachedJson('lot-quotes-v1', 600, async () => {
+    const rows = (await getDb().all(
+      sql`SELECT parking_lot_id, overall_score, comment FROM user_reviews
+          WHERE is_seed = 0 AND comment <> '' ORDER BY created_at DESC, id DESC LIMIT 1000`,
+    )) as unknown as { parking_lot_id: string; overall_score: number; comment: string }[]
+    // 뒤집어 넣으면 같은 주차장에서 가장 새 후기가 남는다
+    return Object.fromEntries(
+      rows
+        .reverse()
+        .map((r) => [r.parking_lot_id, { score: r.overall_score, comment: r.comment.trim() }]),
+    )
+  })
+}
+
+/** 홈에 놓은 역마다 먼저 보여 줄 주차장. 목적지 id 로 찾는다 */
 export const fetchHomeStations = createServerFn({ method: 'GET' }).handler(
-  (): Promise<Record<string, HomeStation>> => {
+  async (): Promise<Record<string, HomeStation>> => {
     const ids = HOME_DESTINATIONS.map((d) => d.id)
-    return cachedJson(`home-stations-v1/${ids.join('_')}`, 86400, async () => {
-      const db = getDb()
-      const list = sql.join(
-        ids.map((id) => sql`${id}`),
-        sql`, `,
-      )
-      type Point = { id: string; lat: number; lng: number }
-      const [places, lots] = (await Promise.all([
-        db.all(sql`SELECT id, lat, lng, lot_count FROM destinations WHERE id IN (${list})`),
-        db.all(
-          sql`SELECT dl.destination_id, p.id, p.lat, p.lng
-              FROM destination_lots dl JOIN parking_lots p ON p.id = dl.parking_lot_id
-              WHERE dl.destination_id IN (${list})`,
+    const [areas, quotes] = await Promise.all([
+      cachedJson(`home-stations-v4/${ids.join('_')}`, 21600, () =>
+        Promise.all(
+          ids.map(async (id): Promise<[string, HomeStation]> => {
+            const lots = await loadDestinationLots(id)
+            return [id, { lotCount: lots.length, ...pickHomeArea(lots, HOME_ROWS) }]
+          }),
         ),
-      ])) as unknown as [(Point & { lot_count: number })[], (Point & { destination_id: string })[]]
-      return Object.fromEntries(
-        places.map((place) => {
-          const near = lots.filter((l) => l.destination_id === place.id)
-          const dots = toMapDots(
-            [{ slug: place.id, destinationId: place.id, comparisonLotIds: near.map((l) => l.id) }],
-            [place],
-            near,
-          )[place.id]
-          // 같은 자리에 겹친 점은 하나만 그린다
-          const unique = [...new Map(dots.map((d) => [d.join(), d])).values()]
-          return [place.id, { lotCount: place.lot_count, dots: unique }]
-        }),
-      )
-    })
+      ),
+      loadQuotes().catch((): LotQuotes => ({})),
+    ])
+    return Object.fromEntries(
+      areas
+        .filter(([, area]) => area.lead !== null)
+        .map(([id, area]) => [id, attachQuotes(area, quotes)]),
+    )
   },
 )
+
+/** 「내 주변」을 읽는 칸의 크기(도). 약 1km 라 정확한 위치가 캐시 이름에 남지 않는다 */
+const NEARBY_CELL = 0.01
+
+/** 위치가 든 칸과 그 둘레 1km 의 주차장. 같은 동네에서 거듭 눌러도 한 시간에 한 번만 읽는다 */
+function loadCellLots(lat: number, lng: number): Promise<ParkingLot[]> {
+  const row = Math.floor(lat / NEARBY_CELL)
+  const col = Math.floor(lng / NEARBY_CELL)
+  return cachedJson(`home-nearby-v1/${row}_${col}`, 3600, async () => {
+    const latPad = NEARBY_RADIUS_M / 111_000
+    const lngPad = latPad / Math.max(0.1, Math.cos((lat * Math.PI) / 180))
+    const south = row * NEARBY_CELL - latPad
+    const north = (row + 1) * NEARBY_CELL + latPad
+    const rows = (await getDb().all(
+      sql`SELECT p.*, s.final_score AS avg_score, COALESCE(s.review_count, 0) AS review_count,
+            s.reliability
+          FROM parking_lots p
+          LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
+          WHERE ${sql.raw(latBandSql('p.lat', south, north))}
+            AND p.lat BETWEEN ${south} AND ${north}
+            AND p.lng BETWEEN ${col * NEARBY_CELL - lngPad} AND ${(col + 1) * NEARBY_CELL + lngPad}
+          ORDER BY p.id`,
+    )) as unknown as ParkingLotRow[]
+    return rows.map(rowToParkingLot)
+  })
+}
+
+/** 「내 주변」. 위치는 저장하지 않고, 주소창과 접속 기록에 남지 않게 POST 로 받는다 */
+export const fetchHomeNearby = createServerFn({ method: 'POST' })
+  .inputValidator((input: { lat: number; lng: number }): { lat: number; lng: number } => {
+    if (!Number.isFinite(input.lat) || Math.abs(input.lat) > 90) throw new Error('invalid lat')
+    if (!Number.isFinite(input.lng) || Math.abs(input.lng) > 180) throw new Error('invalid lng')
+    return input
+  })
+  .handler(async ({ data }): Promise<HomeArea> => {
+    await checkRateLimit(env.RATE_LIMITER_POINTS, getRequest())
+    const [cell, quotes] = await Promise.all([
+      loadCellLots(data.lat, data.lng),
+      loadQuotes().catch((): LotQuotes => ({})),
+    ])
+    const near = cell
+      .map((lot) => ({ lot, m: Math.round(distanceMeters(data.lat, data.lng, lot.lat, lot.lng)) }))
+      .filter(({ m }) => m <= NEARBY_RADIUS_M)
+    // 출처만 다르게 두 번 들어온 주차장을 역 목록과 같은 기준으로 합친다
+    const { kept } = dedupeTwins(
+      near.map(({ lot }) => ({
+        id: lot.id,
+        name: lot.name,
+        lat: lot.lat,
+        lng: lot.lng,
+        totalSpaces: lot.totalSpaces,
+        isFree: lot.pricing.isFree,
+        baseFee: lot.pricing.baseFee,
+        evidenceSourceId: null,
+      })),
+    )
+    const keptIds = new Set(kept.map((lot) => lot.id))
+    const lots = near
+      .filter(({ lot }) => keptIds.has(lot.id))
+      .map(
+        ({ lot, m }): DestinationLot => ({
+          lot,
+          distanceM: m,
+          walkMinutes: walkMinutes(m / 1000),
+          rank: 0,
+          evidenceSourceId: null,
+        }),
+      )
+    return attachQuotes(pickHomeArea(lots, NEARBY_ROWS), quotes)
+  })
