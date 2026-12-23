@@ -35,6 +35,8 @@ export interface EditorialGuide {
   topic: string
   /** 목록용 한 문장 요약. 자르지 않고 보여 주므로 60자 이내 */
   summary: string
+  /** 상세 첫 화면의 결론 한 문장. 금액은 데이터에서 계산한 카드가 보여 주므로 쓰지 않는다 */
+  conclusion: string
   /** 초보운전자에게 먼저 알려 줄 한 줄. 가이드 본문(픽·주의 문장)에 있는 사실만 쓴다 */
   beginnerNote: string
   /** 목록 행의 핵심 사실 하나. 출처 라벨은 lotId가 공식 확인 목록에 있는지로 정한다 (손으로 쓰지 않는다) */
@@ -46,12 +48,14 @@ export interface EditorialGuide {
   updatedAt: string
   picks: EditorialGuidePick[]
   comparisonLotIds: string[]
+  /** 공공데이터의 요금·면수가 다른 주차장 것으로 보이는 곳. 숫자를 보여 주지 않는다 */
+  unreliableLotIds?: string[]
   checkpoints: EditorialGuideSection[]
   faqs: EditorialGuideFaq[]
   relatedSlugs: string[]
 }
 
-export const GUIDE_INDEX_LASTMOD = '2026-12-21'
+export const GUIDE_INDEX_LASTMOD = '2026-12-23'
 
 const SITE_URL = 'https://easy-parking.xyz'
 
@@ -65,6 +69,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     topic: '골목 상권 · 역 앞 길가 공영',
     summary:
       '역 앞은 짧은 방문용 길가 공영주차장을, 오래 머물면 도보 10분대 하루 최대 요금 주차장을 비교했습니다.',
+    conclusion:
+      '가깝게 대려면 역 앞 길가 공영, 2시간 넘게 머물면 도보 10분 거리의 에피소드성수121이 낫습니다.',
     beginnerNote:
       '역 앞 길가 공영주차장은 평행 주차가 필요할 수 있습니다. 부담되면 도보 10분대 건물 주차장을 보세요.',
     keyFact: { lotId: 'KA-1869470080', text: '역 앞 길가 공영 1시간 3,000원' },
@@ -73,7 +79,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       '성수역 3번 출구 노상공영주차장 공식 요금부터 2시간 이상 가성비 민영·대형 공영주차장까지 1·2·4시간 요금과 주의사항을 비교했습니다.',
     lead: '성수역 일대는 골목 상권 특성상 역 바로 앞 주차 공간이 좁고 주말 회전이 느립니다. 짧은 방문이라면 공식 안내를 확인한 3번 출구 노상공영을, 2시간 이상 체류나 큰 차량이라면 도보 10분대 외곽 공영·일 최대 요금 주차장을 비교하는 편이 유리합니다.',
     publishedAt: '2026-12-21',
-    updatedAt: '2026-12-21',
+    updatedAt: '2026-12-23',
     picks: [
       {
         badge: '공식 확인 · 최단거리',
@@ -106,7 +112,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
         reason:
           '165면 규모의 24시간 노외 공영주차장(도보 약 12분)으로, 역 앞 노상 주차가 어려울 때 대안으로 찾기 좋습니다.',
         caution:
-          '공공데이터에 추가 단위요금이 비어 있어 아래 비교표의 예상 금액은 비워 두었습니다.',
+          '공공데이터에 추가 요금이 없어 1시간 요금은 계산하지 못했습니다. 현장 요금표를 확인하세요.',
       },
     ],
     comparisonLotIds: [
@@ -156,6 +162,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     topic: '대형 공영 · 오피스 빌딩',
     summary:
       '빌딩 주차 요금이 높은 지역이라 대형 공영주차장과 하루 최대 요금 빌딩을 머무는 시간별로 비교했습니다.',
+    conclusion:
+      '몇 시간 머물면 도보 6분 역삼문화공원 공영, 반나절을 넘기면 하루 최대 요금이 있는 가락빌딩이 쌉니다.',
     beginnerNote: '이용자 후기로 확인된 역삼문화공원 제1호 공영주차장부터 보세요.',
     keyFact: { lotId: '122-2-000031', text: '역삼문화공원 공영주차장 247면' },
     title: '강남역 주차장 추천·요금 비교 가이드 (2026)',
@@ -163,7 +171,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       '강남역 공영주차장 역삼문화공원 제1호부터 아라타워·가락빌딩·삼성전자빌딩까지 1·2·4시간 예상 요금과 일 최대 요금을 비교했습니다.',
     lead: '강남역 반경 1km는 오피스 빌딩이 밀집해 1시간 요금이 5,000~6,000원대에 형성된 편입니다. 247면 규모의 공영주차장과 초역세권 대형 빌딩, 일 최대 요금이 있는 대안을 체류 시간별로 비교했습니다.',
     publishedAt: '2026-12-21',
-    updatedAt: '2026-12-21',
+    updatedAt: '2026-12-23',
     picks: [
       {
         badge: '대형 공영 · 후기 확인',
@@ -245,6 +253,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     topic: '연남동 · 걷고싶은거리',
     summary:
       '골목 진입이 까다로운 지역이라 요금이 합리적인 곳, 입구 구조가 확인된 곳, 대형 지하주차장을 비교했습니다.',
+    conclusion:
+      '저녁 8시 전에 나오고 덜 걸으려면 동진주차장, 14분 걸어도 되면 24시간 여는 연세대 백양누리가 쌉니다.',
     beginnerNote:
       '토로스 주차타워는 기계가 차를 옮겨 세우는 기계식이라 큰 SUV·루프박스 차량은 크기 제한을 먼저 확인하세요.',
     keyFact: { lotId: 'KA-1380121543', text: '연세대 백양누리 지하주차장 917면' },
@@ -253,7 +263,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       '홍대입구역 주변 마포구 동진주차장, 토로스 주차타워, 홍익대 홍문관, 연세대 백양누리까지 1·2·4시간 요금과 RV/SUV 주의점을 정리했습니다.',
     lead: '홍대입구역은 연남동·홍대 걷고싶은거리 인파로 골목 진입이 까다롭고 역 바로 앞 요금이 높은 편입니다. 합리적인 시간당 요금, 이용자 후기로 입구 구조가 확인된 곳, 900면대 대형 지하주차장을 함께 비교했습니다.',
     publishedAt: '2026-12-21',
-    updatedAt: '2026-12-21',
+    updatedAt: '2026-12-23',
     picks: [
       {
         badge: '역세권 합리적 요금',
@@ -278,7 +288,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
         lotName: '홍익대학교 홍문관 주차장',
         reason:
           '직선 554m(도보 약 8분) 거리의 24시간 운영 주차장입니다. 이용자 후기에서 주말 방문 시 사전 예약 앱을 함께 활용하면 편하다는 점이 확인되었습니다.',
-        caution: '공공데이터에 추가 단위요금이 누락되어 비교표의 예상 금액은 비워 두었습니다.',
+        caution:
+          '공공데이터에 추가 요금이 없어 1시간 요금은 계산하지 못했습니다. 현장 요금표를 확인하세요.',
       },
       {
         badge: '초대형 917면',
@@ -336,6 +347,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     area: '서울 성수·홍대·여의도',
     topic: 'IFC몰 할인 · 길가 공영',
     summary: 'IFC몰의 무료 출차·할인 조건과 요금이 낮은 길가 공영주차장을 상황별로 나눴습니다.',
+    conclusion: '쇼핑·영화 할인을 받으면 IFC몰, 할인이 없으면 도보 13분대 길가 공영이 훨씬 쌉니다.',
     beginnerNote:
       'IFC몰은 30분 안에 나가야 무료이고, 넘기면 첫 30분 요금부터 붙습니다. 높이 2.1m 이상 차량은 들어갈 수 없습니다.',
     keyFact: { lotId: 'KA-2056009871', text: 'IFC몰 1시간 6,000원' },
@@ -427,6 +439,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     topic: '롯데월드타워 · 주말 혼잡',
     summary:
       '주말 오후 입차 대기가 긴 지역이라 진입로가 넓은 구역과 주변 공영주차장을 비교했습니다.',
+    conclusion:
+      '1시간 안에 나오면 처음 30분이 무료인 송파구청, 1시간을 넘기면 교통공원길 공영이 쌉니다.',
     beginnerNote:
       '에비뉴엘 월드타워점은 후기에서 진입로가 넓다고 확인됐습니다. 게이트4는 불편하다는 언급이 있습니다.',
     keyFact: { lotId: 'KA-7936742', text: '송파구청 주차장 처음 30분 무료' },
@@ -525,6 +539,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     area: '서울 도심',
     topic: '세종로 · 경복궁 지하',
     summary: '대형 세종로 공영주차장과 공식 요금을 확인한 경복궁 지하주차장1을 비교했습니다.',
+    conclusion: '자리가 넉넉한 곳은 세종로 공영, 요금이 낮은 곳은 경복궁 지하주차장입니다.',
     beginnerNote:
       '경복궁 지하주차장1은 지상에 세우면 1시간 5,000원이므로 반드시 지하로 들어가세요.',
     keyFact: { lotId: '100-2-000006', text: '세종로 공영주차장 1,260면' },
@@ -606,6 +621,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     topic: '북촌 · 인사동',
     summary:
       '골목 주차가 어려운 관광지라 경복궁 지하주차장1과 도보 3~6분 거리의 24시간 주차장을 비교했습니다.',
+    conclusion: '1~2시간은 경복궁 지하주차장, 3시간부터는 고강민영주차장이 쌉니다.',
     beginnerNote:
       '골목 안 주차가 어렵습니다. 공식 요금이 확인된 경복궁 지하주차장1(지하 진입)을 먼저 보세요.',
     keyFact: { lotId: 'KA-17938383', text: '경복궁 지하주차장1 06~23시 운영' },
@@ -614,10 +630,10 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       '안국역과 북촌·인사동 방문 시 추천하는 경복궁 지하주차장1, 고강민영, 하이파킹 관훈점, 이노88타워 요금과 도보 거리를 비교했습니다.',
     lead: '안국역은 북촌 한옥마을·인사동·경복궁을 잇는 관광 중심지라 골목 안 주차가 어렵습니다. 공식 요금을 확인한 경복궁 지하주차장1과 도보 3~6분 거리의 24시간 민영·빌딩 주차장을 함께 비교했습니다.',
     publishedAt: '2026-12-21',
-    updatedAt: '2026-12-21',
+    updatedAt: '2026-12-23',
     picks: [
       {
-        badge: '공식 확인 · 최저가',
+        badge: '공식 확인 · 1~2시간 최저',
         lotId: 'KA-17938383',
         lotName: '경복궁 지하주차장1',
         reason:
@@ -696,6 +712,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     topic: '대학로 공연',
     summary:
       '2~3시간 공연 관람에 맞는 하루 최대 요금 공영주차장과 역에서 가까운 주차장을 정리했습니다.',
+    conclusion:
+      '공연을 보고 식사까지 한다면 하루 최대 요금이 있는 삼선동 공영주차장이 가장 쌉니다.',
     beginnerNote:
       '공연장 앞은 일찍 가득 찹니다. 하루 최대 1만 원인 삼선동 공영주차장을 먼저 확인하세요.',
     keyFact: { lotId: '107-2-000013', text: '삼선동 공영주차장 하루 최대 1만 원' },
@@ -704,7 +722,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       '대학로 공연·나들이에 알맞은 삼선동 공영(일 최대 1만원), 명륜동와룡공영, 아시아민영, 방통대 공공주차장 요금과 거리를 비교했습니다.',
     lead: '혜화역·대학로는 주말 연극·뮤지컬 관람객이 몰려 공연장 앞 주차장이 비싸거나 일찍 만차가 됩니다. 2~3시간 공연에 적합한 일 최대 1만 원 공영주차장과 도보 4분대 역세권 선택지를 정리했습니다.',
     publishedAt: '2026-12-21',
-    updatedAt: '2026-12-21',
+    updatedAt: '2026-12-23',
     picks: [
       {
         badge: '공연 가성비 · 일 최대 1만',
@@ -784,6 +802,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     topic: '신세계 강남점 할인 구역',
     summary:
       '구역마다 할인 적용이 달라서 신세계 강남점 구역 조건과 주변 공영주차장을 정리했습니다.',
+    conclusion:
+      '구매 할인을 받으면 신세계 강남점, 할인이 없으면 밤 9시까지 여는 반포천공영주차장이 쌉니다.',
     beginnerNote:
       '경부선 광장·데크 주차장은 백화점 구매 할인이 되지 않습니다. 들어가기 전에 구역을 확인하세요.',
     keyFact: { lotId: 'KA-615967192', text: '신세계 강남점 구역별 구매 할인' },
@@ -867,6 +887,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     area: '경기·지방',
     topic: '현대백화점 · 대형 공영',
     summary: '대형 공영주차장이 저렴한 지역이라 오피스 타워와 요금·진입 차이를 나눠 정리했습니다.',
+    conclusion:
+      '역 바로 옆 환승 공영과 판교공영의 요금이 같고 하루 최대 요금도 낮아 먼저 볼 곳입니다.',
     beginnerNote:
       '오피스 타워는 빙글빙글 도는 나선형 진입로가 좁습니다. 판교공영·환승 공영 같은 대형 공영을 먼저 보세요.',
     keyFact: { lotId: '206-2-000015', text: '판교공영 747면 · 하루 최대 6,000원' },
@@ -875,7 +897,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       '747면 판교공영·273면 환승공영(일 최대 6,000원)부터 현대백화점 판교점 공식 할인, 알파돔타워 진입 주의 후기까지 비교했습니다.',
     lead: '판교역은 공영주차장 규모가 크고 일 최대 6,000원으로 저렴해 서울 역세권과 상황이 다릅니다. 반대로 오피스 타워는 나선형 진입로가 좁고 요금이 높으므로, 목적별 추천과 주의 구간을 명확히 나눴습니다.',
     publishedAt: '2026-12-21',
-    updatedAt: '2026-12-21',
+    updatedAt: '2026-12-23',
     picks: [
       {
         badge: '초대형 747면 · 일 최대 6천',
@@ -956,6 +978,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     topic: '발레파킹 상권 · 공영',
     summary:
       '역 가까이 모여 있는 대형 공영주차장을 시간당 요금과 진입 난이도 중심으로 비교했습니다.',
+    conclusion:
+      '저녁 7시 전에 나오면 압구정로29길 길가 공영, 더 늦으면 24시간 여는 신구초교 공영이 쌉니다.',
     beginnerNote:
       '현대백화점 압구정본점은 빙글빙글 도는 나선형 진입로라 주의가 필요합니다. 역 500m 안에 공영주차장이 여럿 있습니다.',
     keyFact: { lotId: 'KA-1316152463', text: '압구정로29길 공영주차장 137면' },
@@ -964,7 +988,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       '압구정로29길 공영노상(1시간 2,400원), 신구초교(184면), 압구정고가(343면)와 현대백화점 본점 나선형 진입로 주의점을 정리했습니다.',
     lead: '압구정역 주변은 발레파킹 중심 상권이라 요금을 투명하게 계산하기 쉽지 않지만, 역 반경 500m 안에 100~300면대 공영주차장이 여럿 자리해 있습니다. 시간당 요금과 진입 난이도를 중심으로 정리했습니다.',
     publishedAt: '2026-12-21',
-    updatedAt: '2026-12-21',
+    updatedAt: '2026-12-23',
     picks: [
       {
         badge: '최저가 공영 137면',
@@ -1007,6 +1031,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       'KA-20346733',
       'KA-25766279',
     ],
+    unreliableLotIds: ['KA-25766279'],
     checkpoints: [
       {
         title: '같은 압구정 공영인데 1시간 2,400원 vs 4,800원',
@@ -1045,6 +1070,8 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     area: '경기·지방',
     topic: '선상·동광장 · KTX 할인',
     summary: '이름이 비슷한 대전역 주차장들과 가까운 시장 공영주차장을 목적별로 비교했습니다.',
+    conclusion:
+      '기차를 타면 할인되는 선상주차장, 성심당·시장에 들르면 중앙시장 제1공영주차장이 낫습니다.',
     beginnerNote:
       '주차장 이름이 비슷합니다. 내비게이션에 "중앙로 215 선상주차장"을 정확히 입력하세요.',
     keyFact: { lotId: 'KA-1716643525', text: '선상주차장 KTX 이용객 30% 할인' },
@@ -1053,7 +1080,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       '코레일 공식 안내 확인 대전역 선상주차장(일 최대 15,000원·철도 30% 할인)과 중앙시장·역전시장·동광장2주차장 요금을 비교했습니다.',
     lead: '대전역은 서광장·선상·동광장 주차장 이름이 비슷해 내비게이션 목적지 설정을 정확히 해야 합니다. 공식 요금을 확인한 선상주차장과 도보 3분대 저렴한 시장 공영주차장을 목적별로 비교했습니다.',
     publishedAt: '2026-12-21',
-    updatedAt: '2026-12-21',
+    updatedAt: '2026-12-23',
     picks: [
       {
         badge: '공식 확인 · KTX 30% 할인',
@@ -1134,6 +1161,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     area: '경기·지방',
     topic: '하루 최대 8,000원 공영',
     summary: '오래 머물 때 좋은 공영주차빌딩과 도보 3분대 공영·민영 주차장을 비교했습니다.',
+    conclusion: '1시간을 세우든 하루를 세우든 동구공영주차빌딩의 요금이 가장 낮습니다.',
     beginnerNote:
       '1박이나 오래 머문다면 동구공영주차빌딩의 하루 최대 8,000원 요금을 먼저 확인하세요.',
     keyFact: { lotId: '132-2-000003', text: '동구공영주차빌딩 하루 최대 8,000원' },
@@ -1142,7 +1170,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       '부산역 도보 4분 152면 동구공영주차빌딩(일 최대 8,000원)부터 차이나타운·중앙대로 노상·새마당 민영까지 요금을 비교했습니다.',
     lead: '부산역 반경 300m 안에는 1일 최대 8,000원짜리 152면 공영주차빌딩부터 도보 3분대 공영·민영 주차장이 고르게 모여 있습니다. 1박·장시간 체류와 짧은 마중으로 나눠 최적의 선택지를 정리했습니다.',
     publishedAt: '2026-12-21',
-    updatedAt: '2026-12-21',
+    updatedAt: '2026-12-23',
     picks: [
       {
         badge: '장시간 추천 · 일 최대 8천',

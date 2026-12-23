@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickInitialZoom, pickLabeledPins } from './pin-layout'
+import { pickFitView, pickInitialZoom, pickLabeledPins, toPixel } from './pin-layout'
 
 const C = { lat: 37.5446, lng: 127.0559 }
 const pin = (id: string, dLng: number, label: string | null = '3,000원') => ({
@@ -33,4 +33,22 @@ it('주변이 성기면 처음 지도를 더 넓게 잡는다', () => {
   expect(pickInitialZoom(C, dense, size)).toBe(16)
   expect(pickInitialZoom(C, sparse, size)).toBe(15)
   expect(pickInitialZoom(C, [], size)).toBe(14)
+})
+
+it('가이드 지도는 핀 몸통까지 모두 들어오는 가장 가까운 줌을 고른다', () => {
+  const points = [
+    { lat: 37.5446, lng: 127.0557 },
+    { lat: 37.5528, lng: 127.0557 },
+    { lat: 37.5446, lng: 127.049 },
+  ]
+  const { zoom, center } = pickFitView(points, { width: 350, height: 240 })
+  const c = toPixel(center.lat, center.lng, zoom)
+  for (const p of points) {
+    const { x, y } = toPixel(p.lat, p.lng, zoom)
+    expect(Math.abs(x - c.x)).toBeLessThanOrEqual(175 - 30)
+    expect(y - c.y).toBeGreaterThanOrEqual(-120 + 31)
+    expect(y - c.y).toBeLessThanOrEqual(120)
+  }
+  expect(zoom).toBe(14)
+  expect(pickFitView(points.slice(0, 1), { width: 350, height: 240 }).zoom).toBe(17)
 })

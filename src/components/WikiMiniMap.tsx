@@ -27,6 +27,8 @@ interface WikiMiniMapProps {
   lng: number
   name: string
   previewImageUrl?: string
+  /** 지도가 이미 있는 화면에서 로드뷰만 보여 줄 때 */
+  roadviewOnly?: boolean
 }
 
 interface PanoramaPov {
@@ -98,7 +100,7 @@ function MiniMapInner({ lat, lng, name }: WikiMiniMapProps) {
 
 function MediaLoadingState({ label }: { label: string }) {
   return (
-    <div className="flex h-full items-center justify-center bg-zinc-100 text-xs text-muted-foreground">
+    <div className="flex h-full items-center justify-center bg-zinc-100 text-[14px] text-ink-2">
       {label}
     </div>
   )
@@ -108,10 +110,10 @@ function MediaLoadingState({ label }: { label: string }) {
 function MediaErrorState({ label, onRetry }: { label: string; onRetry: () => void }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-100 p-4 text-center">
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-[14px] text-ink-2">{label}</p>
       <button
         type="button"
-        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onRetry}
       >
         <RefreshCw className="size-3" />
@@ -381,8 +383,14 @@ function RoadviewPanel({
   )
 }
 
-export function WikiMiniMap({ lat, lng, name, previewImageUrl }: WikiMiniMapProps) {
-  const [viewMode, setViewMode] = useState<ViewMode>('map')
+export function WikiMiniMap({
+  lat,
+  lng,
+  name,
+  previewImageUrl,
+  roadviewOnly = false,
+}: WikiMiniMapProps) {
+  const [viewMode, setViewMode] = useState<ViewMode>(roadviewOnly ? 'roadview' : 'map')
   const [mapError, setMapError] = useState(false)
   const [sdkReady, setSdkReady] = useState(false)
   const [roadviewState, setRoadviewState] = useState<RoadviewState>('idle')
@@ -418,30 +426,32 @@ export function WikiMiniMap({ lat, lng, name, previewImageUrl }: WikiMiniMapProp
       className={`relative overflow-hidden rounded-[10px] bg-zinc-100 ${MEDIA_HEIGHT_CLASS}`}
     >
       {/* 탭을 별도 바로 쌓지 않고 미디어 위에 띄운다 — 표면 중첩을 없애고 지도 높이를 확보. */}
-      <div
-        role="tablist"
-        aria-label="주차장 위치 미디어"
-        className="absolute left-3 top-3 z-10 flex gap-0.5 rounded-full bg-white/90 p-0.5 backdrop-blur-sm"
-      >
-        {(['map', 'roadview'] as const).map((mode) => {
-          const isSelected = viewMode === mode
-          return (
-            <button
-              key={mode}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              aria-controls={`parking-location-${mode}`}
-              className={`h-7 cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                isSelected ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-              onClick={() => selectView(mode)}
-            >
-              {mode === 'map' ? '지도' : '로드뷰'}
-            </button>
-          )
-        })}
-      </div>
+      {!roadviewOnly && (
+        <div
+          role="tablist"
+          aria-label="주차장 위치 미디어"
+          className="absolute left-3 top-3 z-10 flex gap-0.5 rounded-full bg-white/90 p-0.5 backdrop-blur-sm"
+        >
+          {(['map', 'roadview'] as const).map((mode) => {
+            const isSelected = viewMode === mode
+            return (
+              <button
+                key={mode}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                aria-controls={`parking-location-${mode}`}
+                className={`h-7 cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  isSelected ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+                onClick={() => selectView(mode)}
+              >
+                {mode === 'map' ? '지도' : '로드뷰'}
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       <div className="relative h-full">
         {viewMode === 'map' ? (
@@ -472,7 +482,11 @@ export function WikiMiniMap({ lat, lng, name, previewImageUrl }: WikiMiniMapProp
             )}
           </div>
         ) : (
-          <div id="parking-location-roadview" role="tabpanel" className="h-full w-full">
+          <div
+            id="parking-location-roadview"
+            role={roadviewOnly ? undefined : 'tabpanel'}
+            className="h-full w-full"
+          >
             <RoadviewPanel
               key={`${lat}:${lng}:${roadviewRetryKey}`}
               lat={lat}

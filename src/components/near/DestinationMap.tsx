@@ -14,6 +14,7 @@ import {
   PIN_HEIGHT,
   PIN_TAIL,
   type PinInput,
+  pickFitView,
   pickInitialZoom,
   pickLabeledPins,
 } from '@/lib/near/pin-layout'
@@ -25,6 +26,7 @@ const PRIMARY = '#155dfc'
 /** 점은 작게 그리되 손가락으로 누를 자리는 넉넉히 둔다 */
 const DOT_HIT = 28
 const COLLAPSED_HEIGHT = 200
+const FIT_HEIGHT = 260
 /** 오른쪽 위 확대 단추 크기와 여백 */
 const BUTTON_SIZE = 44
 const BUTTON_INSET = 8
@@ -42,6 +44,8 @@ interface DestinationMapProps {
   lots: DestinationLot[]
   selectedId: string | null
   onSelect: (id: string) => void
+  /** 몇 곳만 견줄 때, 접힌 지도에 모든 핀이 들어오게 맞춘다 */
+  fit?: boolean
 }
 
 interface MapView {
@@ -75,21 +79,24 @@ function Pins({
   onSelect,
   expanded,
   width,
+  fit,
 }: DestinationMapProps & { expanded: boolean; width: number }) {
   const navermaps = useNavermaps()
   const mapRef = useRef<naver.maps.Map | null>(null)
-  const [initialZoom] = useState(() =>
-    pickInitialZoom(
-      place,
-      lots.map(({ lot }) => lot),
-      { width, height: COLLAPSED_HEIGHT },
-    ),
-  )
+  const height = fit ? FIT_HEIGHT : COLLAPSED_HEIGHT
+  const [initial] = useState(() => {
+    const points = lots.map(({ lot }) => lot)
+    if (fit) return pickFitView([place, ...points], { width, height })
+    return {
+      zoom: pickInitialZoom(place, points, { width, height }),
+      center: { lat: place.lat, lng: place.lng },
+    }
+  })
   const [saved] = useState(() => {
     const view = lastMapViews.get(place.id)
     return view?.expanded ? view : undefined
   })
-  const [zoom, setZoom] = useState(saved?.zoom ?? initialZoom)
+  const [zoom, setZoom] = useState(saved?.zoom ?? initial.zoom)
   const pins = useMemo<PinInput[]>(
     () =>
       lots.map(({ lot }) => {
@@ -110,27 +117,28 @@ function Pins({
           : {
               left: width / 2 - BUTTON_SIZE - BUTTON_INSET,
               right: width / 2,
-              top: -COLLAPSED_HEIGHT / 2,
-              bottom: -COLLAPSED_HEIGHT / 2 + BUTTON_SIZE + BUTTON_INSET,
+              top: -height / 2,
+              bottom: -height / 2 + BUTTON_SIZE + BUTTON_INSET,
             },
+        initial.center,
       ),
-    [pins, zoom, place, expanded, width],
+    [pins, zoom, place, expanded, width, height, initial],
   )
   const center = useMemo(
-    () => new navermaps.LatLng(place.lat, place.lng),
-    [navermaps, place.lat, place.lng],
+    () => new navermaps.LatLng(initial.center.lat, initial.center.lng),
+    [navermaps, initial],
   )
 
-  // 높이를 바꾸면 지도에 새 크기를 알리고 목적지를 다시 가운데에 둔다
+  // 높이를 바꾸면 지도에 새 크기를 알리고 처음 위치로 돌아간다
   const sizedFor = useRef(expanded)
   useEffect(() => {
     const map = mapRef.current
     if (!map || sizedFor.current === expanded) return
     sizedFor.current = expanded
     map.autoResize()
-    map.setZoom(initialZoom)
+    map.setZoom(initial.zoom)
     map.setCenter(center)
-  }, [expanded, center, initialZoom])
+  }, [expanded, center, initial])
 
   return (
     <NaverMap
@@ -138,7 +146,7 @@ function Pins({
       defaultCenter={
         saved?.center ? new navermaps.LatLng(saved.center.lat, saved.center.lng) : center
       }
-      defaultZoom={saved?.zoom ?? initialZoom}
+      defaultZoom={saved?.zoom ?? initial.zoom}
       minZoom={13}
       maxZoom={19}
       // 접힌 지도는 페이지를 밀어 올리는 손가락을 가로채지 않는다
@@ -164,7 +172,7 @@ function Pins({
       }
     >
       <Marker
-        position={center}
+        position={{ lat: place.lat, lng: place.lng }}
         title={place.name}
         clickable={false}
         zIndex={500}
@@ -250,7 +258,7 @@ export function DestinationMap(props: DestinationMapProps) {
     <section
       ref={sectionRef}
       aria-label={`${props.place.name} 주변 주차장 요금 지도`}
-      className={`relative overflow-hidden rounded-[10px] bg-zinc-100 ${expanded ? 'h-[clamp(240px,calc(100svh-300px),520px)]' : 'h-[200px]'}`}
+      className={`relative overflow-hidden rounded-[10px] bg-zinc-100 ${expanded ? 'h-[clamp(240px,calc(100svh-300px),520px)]' : props.fit ? 'h-[260px]' : 'h-[200px]'}`}
     >
       {/* SDK 는 인증에 실패하면 스스로를 지워, 지도를 그리거나 걷어 내는 도중에 예외를 낸다.
           목록까지 죽지 않도록 지도를 치울 때도 남아 있는 바깥에서 막는다 */}

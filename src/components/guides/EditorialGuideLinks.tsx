@@ -22,7 +22,7 @@ export function EditorialGuideLinks() {
 
       <ul className="m-0 mt-1 list-none divide-y divide-zinc-100 p-0">
         {featured.map((guide) => (
-          <GuideRow key={guide.slug} guide={guide} variant="compact" />
+          <GuideRow key={guide.slug} guide={guide} />
         ))}
       </ul>
 

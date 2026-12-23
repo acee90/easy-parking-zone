@@ -57,15 +57,16 @@ export function pickLabeledPins(
   pins: PinInput[],
   zoom: number,
   reserved: { lat: number; lng: number; label: string }[] = [],
-  /** 단추가 덮는 자리. 첫 reserved(지도 가운데)에서 잰 px */
+  /** 단추가 덮는 자리. 지도 가운데(origin)에서 잰 px */
   blocked?: Rect,
+  origin: { lat: number; lng: number } | undefined = reserved[0],
 ): Set<string> {
   const placed = reserved.map((r) => {
     const { x, y } = toPixel(r.lat, r.lng, zoom)
     return rectOf(x, y, pinWidth(r.label))
   })
-  if (blocked && reserved[0]) {
-    const c = toPixel(reserved[0].lat, reserved[0].lng, zoom)
+  if (blocked && origin) {
+    const c = toPixel(origin.lat, origin.lng, zoom)
     placed.push({
       left: c.x + blocked.left,
       right: c.x + blocked.right,
@@ -100,4 +101,30 @@ export function pickInitialZoom(
     if (visible >= 8) return zoom
   }
   return 14
+}
+
+/** 핀이 지도 밖으로 잘리지 않게 두는 여백(px). 핀은 좌표 위쪽으로 그려진다 */
+const FIT_PAD = { x: 34, top: PIN_HEIGHT + PIN_TAIL + 6, bottom: 14 }
+
+/** 모든 핀이 한 번에 들어오는 가장 가까운 줌과 가운데. 몇 곳만 견주는 가이드 지도에서 쓴다 */
+export function pickFitView(
+  points: { lat: number; lng: number }[],
+  size: { width: number; height: number },
+): { zoom: number; center: { lat: number; lng: number } } {
+  for (let zoom = 17; ; zoom--) {
+    const px = points.map((p) => toPixel(p.lat, p.lng, zoom))
+    const left = Math.min(...px.map((p) => p.x)) - FIT_PAD.x
+    const right = Math.max(...px.map((p) => p.x)) + FIT_PAD.x
+    const top = Math.min(...px.map((p) => p.y)) - FIT_PAD.top
+    const bottom = Math.max(...px.map((p) => p.y)) + FIT_PAD.bottom
+    if (zoom > 13 && (right - left > size.width || bottom - top > size.height)) continue
+    const scale = 256 * 2 ** zoom
+    return {
+      zoom,
+      center: {
+        lng: ((left + right) / 2 / scale) * 360 - 180,
+        lat: (Math.atan(Math.sinh(Math.PI * (1 - (top + bottom) / scale))) * 180) / Math.PI,
+      },
+    }
+  }
 }

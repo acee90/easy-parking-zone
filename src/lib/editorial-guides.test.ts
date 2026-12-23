@@ -31,6 +31,9 @@ describe('에디토리얼 주차 가이드 데이터', () => {
       // 목록에서 자르지 않고 모두 보여 주므로 모바일(390px, 한 줄 약 21자) 세 줄을 넘지 않게 한다
       expect(guide.summary.length, guide.slug).toBeLessThanOrEqual(60)
       expect(guide.beginnerNote.length, guide.slug).toBeGreaterThan(10)
+      // 상세 첫 화면에서 추천 카드가 함께 보이도록 세 줄 안에 끝낸다
+      expect(guide.conclusion.length, guide.slug).toBeLessThanOrEqual(60)
+      expect(guide.conclusion, guide.slug).not.toMatch(/\d[\d,]*\s*원/)
       expect(guide.topic).not.toMatch(/\(\d{4}\)/)
       // 금액은 출처 라벨이 붙는 keyFact 한 곳에만 둔다 (요약 문장에 출처 없는 숫자 금지)
       expect(guide.summary, guide.slug).not.toMatch(/\d[\d,]*\s*원/)
@@ -39,7 +42,13 @@ describe('에디토리얼 주차 가이드 데이터', () => {
         guide.slug,
       ).toContain(guide.keyFact.lotId)
       // 목록 문구는 초보 기준의 쉬운 말로 쓴다
-      for (const text of [guide.topic, guide.summary, guide.beginnerNote, guide.keyFact.text]) {
+      for (const text of [
+        guide.topic,
+        guide.summary,
+        guide.conclusion,
+        guide.beginnerNote,
+        guide.keyFact.text,
+      ]) {
         expect(text, guide.slug).not.toMatch(/노상|노외|일 최대|회차/)
       }
     }
@@ -47,7 +56,11 @@ describe('에디토리얼 주차 가이드 데이터', () => {
 
   it('13개 가이드의 슬러그·목적지 ID가 중복 없이 유효하다', () => {
     expect(EDITORIAL_GUIDES).toHaveLength(13)
-    expect(GUIDE_INDEX_LASTMOD).toMatch(ISO_DATE)
+    expect(GUIDE_INDEX_LASTMOD).toBe(
+      EDITORIAL_GUIDES.map((g) => g.updatedAt)
+        .sort()
+        .at(-1),
+    )
 
     const slugs = EDITORIAL_GUIDES.map((g) => g.slug)
     const destIds = EDITORIAL_GUIDES.map((g) => g.destinationId)

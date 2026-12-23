@@ -1,9 +1,11 @@
 import { createServerFn } from '@tanstack/react-start'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/db'
-import { type EditorialGuide, getEditorialGuide } from '@/lib/editorial-guides'
+import { EDITORIAL_GUIDES, type EditorialGuide, getEditorialGuide } from '@/lib/editorial-guides'
 import { isConfirmedFree } from '@/lib/free-parking'
+import { hideUnreliable, toMapDots } from '@/lib/guide-fees'
 import type { Destination, DestinationLot } from '@/types/parking'
+import { cachedJson } from './cache-json'
 import { loadDestinationLots } from './destination-lots'
 import { type DestinationRow, rowToDestination } from './transforms'
 
@@ -19,6 +21,7 @@ export interface GuideReviewSnippet {
 export interface EditorialGuideData {
   guide: EditorialGuide
   dest: Destination
+  /** 가이드에서 다루는 주차장만. 나머지는 수만 dest.lotCount 로 보낸다 */
   lots: DestinationLot[]
   reviews: GuideReviewSnippet[]
 }
@@ -91,7 +94,41 @@ export const fetchEditorialGuideData = createServerFn({ method: 'GET' })
         lotCount: lots.length,
         freeCount: lots.filter(({ lot }) => isConfirmedFree(lot)).length,
       },
-      lots,
+      lots: lots
+        .filter(({ lot }) => targetLotIds.includes(lot.id))
+        .map((dl) => (guide.unreliableLotIds?.includes(dl.lot.id) ? hideUnreliable(dl) : dl)),
       reviews,
     }
   })
+
+/** 비교 주차장을 바꿔 배포하면 옛 캐시를 읽지 않게 하는 값 */
+const GUIDE_LOTS_HASH = [
+  ...EDITORIAL_GUIDES.map((g) => [g.slug, g.destinationId, ...g.comparisonLotIds].join()).join(';'),
+]
+  .reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0, 7)
+  .toString(36)
+
+/** 목록 카드의 작은 분포 그림에 쓸 점. 슬러그 → 목적지를 0,0 으로 두고 1km 를 1 로 줄인 좌표 */
+export type GuideMapDots = Record<string, [number, number][]>
+
+export const fetchGuideMapDots = createServerFn({ method: 'GET' }).handler(
+  (): Promise<GuideMapDots> =>
+    cachedJson(`guide-map-dots-v1/${GUIDE_LOTS_HASH}`, 86400, async () => {
+      const db = getDb()
+      const list = (ids: string[]) =>
+        sql.join(
+          [...new Set(ids)].map((id) => sql`${id}`),
+          sql`, `,
+        )
+      type Point = { id: string; lat: number; lng: number }
+      const [places, lots] = (await Promise.all([
+        db.all(
+          sql`SELECT id, lat, lng FROM destinations WHERE id IN (${list(EDITORIAL_GUIDES.map((g) => g.destinationId))})`,
+        ),
+        db.all(
+          sql`SELECT id, lat, lng FROM parking_lots WHERE id IN (${list(EDITORIAL_GUIDES.flatMap((g) => g.comparisonLotIds))})`,
+        ),
+      ])) as unknown as [Point[], Point[]]
+      return toMapDots(EDITORIAL_GUIDES, places, lots)
+    }),
+)
