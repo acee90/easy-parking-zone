@@ -10,6 +10,9 @@
 
 import type { ParkingLot, Place } from '@/types/parking'
 
+/** 주차장 이름 검색이 한 번에 돌려주는 최대 수 */
+export const LOT_SEARCH_LIMIT = 20
+
 /** 통째로 지우는 단어 — 목적지를 특정하지 못하는 탐색 표현 */
 const STOP_WORDS = new Set([
   '근처',

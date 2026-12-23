@@ -217,7 +217,9 @@ function WikiHomePage() {
         </section>
 
         <PopularDestinations />
-        <VerifiedGuideLinks />
+        <div className="rounded-[10px] bg-white px-5 py-6">
+          <VerifiedGuideLinks />
+        </div>
 
         {/* 전국 랭킹 */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-12">

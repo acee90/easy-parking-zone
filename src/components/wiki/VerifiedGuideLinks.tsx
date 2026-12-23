@@ -1,3 +1,5 @@
+import { FoldedLinkList } from '@/components/FoldedLinkList'
+import { GuideSection } from '@/components/guides/GuideSection'
 import { VERIFIED_PARKING_GUIDES, verifiedGuidePath } from '@/lib/verified-parking-guides'
 
 export function VerifiedGuideLinks({ compact = false }: { compact?: boolean }) {
@@ -22,26 +24,17 @@ export function VerifiedGuideLinks({ compact = false }: { compact?: boolean }) {
       </nav>
     )
   return (
-    <section aria-labelledby="verified-guides-title" className="rounded-[10px] bg-white px-5 py-5">
-      <h2 id="verified-guides-title" className="text-xl font-bold">
-        방문 전 확인한 주차 안내
-      </h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        무료 회차와 무료 주차는 다릅니다. 공식 요금·할인 조건과 진입 동선을 확인하고 출발하세요.
-      </p>
-      <ul className="mt-3 divide-y divide-zinc-100">
-        {VERIFIED_PARKING_GUIDES.map((guide) => (
-          <li key={guide.id} className="py-3">
-            <a
-              href={verifiedGuidePath(guide)}
-              className="font-semibold text-primary hover:underline"
-            >
-              {guide.name} →
-            </a>
-            <p className="mt-1 text-sm leading-relaxed text-ink-2">{guide.summary}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <GuideSection
+      title="공식 안내로 확인한 주차장"
+      sub="무료 회차와 무료 주차는 다릅니다. 요금과 할인 조건을 확인하고 출발하세요."
+    >
+      <FoldedLinkList
+        items={VERIFIED_PARKING_GUIDES.map((guide) => ({
+          href: verifiedGuidePath(guide),
+          name: guide.name,
+          note: guide.summary,
+        }))}
+      />
+    </GuideSection>
   )
 }

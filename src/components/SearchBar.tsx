@@ -20,7 +20,7 @@ function useSearch() {
 
   const doSearch = useCallback(async (q: string) => {
     const trimmed = q.trim()
-    if (trimmed.length < 1) {
+    if (trimmed.length < 2) {
       setLoading(false)
       setLotResults([])
       setDestResults([])
@@ -32,9 +32,7 @@ function useSearch() {
       const [lots, dests] = await Promise.all([
         searchParkingLots({ data: { query: trimmed } }),
         // 발행된 목적지 페이지(#166). "석촌역" 을 치면 "석촌역 근처 주차장" 페이지 한 줄이 맨 위에 뜬다
-        trimmed.length >= 2
-          ? searchDestinations({ data: { query: trimmed } }).catch(() => [])
-          : Promise.resolve([]),
+        searchDestinations({ data: { query: trimmed } }).catch(() => []),
       ])
       if (queryRef.current.trim() !== trimmed) return
       setLotResults(lots)
@@ -283,7 +281,7 @@ export function SearchBar() {
             )}
           </div>
           <div className="flex flex-col max-h-[60vh]">
-            {search.query.trim().length > 0 ? (
+            {search.query.trim().length > 1 ? (
               <SearchResults
                 loading={search.loading}
                 lotResults={search.lotResults}

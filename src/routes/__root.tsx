@@ -146,14 +146,12 @@ function RootComponent() {
       : path.startsWith('/wiki')
         ? 'wiki'
         : 'home'
+  // 홈과 목적지 목록은 본문에 큰 검색창이 있다
+  const hasOwnSearch = active === 'home' || path === '/near/'
   const isAdmin = path.startsWith('/admin')
   return (
     <>
-      <Header
-        active={active}
-        showSearch={path === '/' || active !== 'home'}
-        siteStats={siteStats}
-      />
+      <Header active={active} showSearch={!hasOwnSearch} siteStats={siteStats} />
       <Outlet />
       {!isAdmin && <Footer />}
       {/* 지난번 길찾기로 떠난 주차장이 있으면 한 번 별점을 묻는다 (A-6) */}

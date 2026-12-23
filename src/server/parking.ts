@@ -6,6 +6,7 @@ import { getDb, schema } from '@/db'
 import {
   coreQueryString,
   type KakaoPlaceDocument,
+  LOT_SEARCH_LIMIT,
   mergePlaces,
   normalizeSearchQuery,
   parseKakaoPlaces,
@@ -14,7 +15,7 @@ import { cachedJson } from '@/server/cache-json'
 import { mergeFieldEdits } from '@/server/field-edits-merge'
 import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
 import { checkRateLimit } from '@/server/rate-limit'
-import type { MapBounds, NearbyPlaceInfo, ParkingFilters, Place } from '@/types/parking'
+import type { MapBounds, NearbyPlaceInfo, ParkingFilters, ParkingLot, Place } from '@/types/parking'
 import { buildFilterClauses, type ParkingLotRow, rowToParkingLot } from './transforms'
 
 /** 사이트 전체 통계 (1시간 Cache API 캐싱) */
@@ -149,14 +150,17 @@ export const fetchParkingLotsByIds = createServerFn({ method: 'POST' })
 
 /** 이름/주소 LIKE 검색 — raw SQL (동적 WHERE + JOIN) */
 export const searchParkingLots = createServerFn({ method: 'GET' })
-  .inputValidator((input: { query: string }): { query: string } => input)
-  .handler(async ({ data }) => {
-    const db = getDb()
-
+  .inputValidator((input: { query: string }): { query: string } => {
+    if (typeof input.query !== 'string' || input.query.length > 100)
+      throw new Error('invalid query')
+    return input
+  })
+  .handler(async ({ data }): Promise<ParkingLot[]> => {
     // 단어 분리: "스타필드 위례" → 각 단어가 모두 포함되어야 매칭
     // "석촌역 근처 주차장"처럼 탐색 표현이 붙으면 핵심 단어만 남긴다
     const { original, core } = normalizeSearchQuery(data.query)
-    if (core.length === 0) return []
+    // 전체 주차장을 훑는 검색이다. 한 글자나 덜 쓴 글자(ㅅ)로는 찾지 않는다
+    if (core.join('').length < 2 || /[ㄱ-ㅎㅏ-ㅣ]/.test(core.join(''))) return []
 
     const wordCondition = (w: string) => {
       const like = `%${w}%`
@@ -165,21 +169,29 @@ export const searchParkingLots = createServerFn({ method: 'GET' })
     const coreCondition = sql.join(core.map(wordCondition), sql` AND `)
     const originalCondition = sql.join(original.map(wordCondition), sql` AND `)
 
-    // core 조건은 original 조건보다 느슨하므로(original ⊆ core) 기존 결과는
-    // 그대로 살아남고, 원본 검색어까지 만족하는 행이 앞에 온다
-    const rows = await db.all(
-      sql`SELECT p.*,
+    const nameCondition = sql.join(
+      core.map((w) => sql`p.name LIKE ${`%${w}%`}`),
+      sql` AND `,
+    )
+
+    const key = [original, core].map((words) => encodeURIComponent(words.join(' '))).join('/')
+    return cachedJson(`lot-search-v1/${key}`, 3600, async () => {
+      // core 조건은 original 조건보다 느슨하므로(original ⊆ core) 기존 결과는 그대로 살아남고,
+      // 원본 검색어까지 만족하는 행, 그중에서도 이름에 검색어가 있는 행이 앞에 온다
+      const rows = await getDb().all(
+        sql`SELECT p.*,
           s.final_score as avg_score,
           COALESCE(s.review_count, 0) as review_count,
           s.reliability
         FROM parking_lots p
         LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
         WHERE ${coreCondition}
-        ORDER BY CASE WHEN ${originalCondition} THEN 0 ELSE 1 END
-        LIMIT 20`,
-    )
-
-    return (rows as unknown as ParkingLotRow[]).map(rowToParkingLot)
+        ORDER BY CASE WHEN ${originalCondition} THEN 0 ELSE 1 END,
+          CASE WHEN ${nameCondition} THEN 0 ELSE 1 END
+        LIMIT ${LOT_SEARCH_LIMIT}`,
+      )
+      return (rows as unknown as ParkingLotRow[]).map(rowToParkingLot)
+    })
   })
 
 /** 단일 주차장 상세 조회 (위키 페이지용) */

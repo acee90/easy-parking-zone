@@ -7,6 +7,8 @@
 import { createServerFn } from '@tanstack/react-start'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/db'
+import { toMapDots } from '@/lib/guide-fees'
+import { HOME_DESTINATIONS } from '@/lib/home-destinations'
 import { type DestinationPoint, nearestDestinations } from '@/lib/near/nearby'
 import { getRegionForAddress } from '@/lib/parking-regions'
 import { coreQueryString } from '@/lib/search-query'
@@ -173,6 +175,48 @@ export const fetchDestinationIndex = createServerFn({ method: 'GET' }).handler(
           ORDER BY d.lot_count DESC, d.name ASC, d.id ASC`,
       )
       return (rows as unknown as SummaryRow[]).map(rowToSummary)
+    })
+  },
+)
+
+export interface HomeStation {
+  lotCount: number
+  /** 주변 주차장 전체의 위치. 역을 0,0 으로 두고 1km 를 1 로 줄인 좌표 */
+  dots: [number, number][]
+}
+
+/** 홈에 놓은 역들의 주변 주차장 수와 분포. 목적지 id 로 찾는다. 목록을 다시 계산할 때만 바뀐다 */
+export const fetchHomeStations = createServerFn({ method: 'GET' }).handler(
+  (): Promise<Record<string, HomeStation>> => {
+    const ids = HOME_DESTINATIONS.map((d) => d.id)
+    return cachedJson(`home-stations-v1/${ids.join('_')}`, 86400, async () => {
+      const db = getDb()
+      const list = sql.join(
+        ids.map((id) => sql`${id}`),
+        sql`, `,
+      )
+      type Point = { id: string; lat: number; lng: number }
+      const [places, lots] = (await Promise.all([
+        db.all(sql`SELECT id, lat, lng, lot_count FROM destinations WHERE id IN (${list})`),
+        db.all(
+          sql`SELECT dl.destination_id, p.id, p.lat, p.lng
+              FROM destination_lots dl JOIN parking_lots p ON p.id = dl.parking_lot_id
+              WHERE dl.destination_id IN (${list})`,
+        ),
+      ])) as unknown as [(Point & { lot_count: number })[], (Point & { destination_id: string })[]]
+      return Object.fromEntries(
+        places.map((place) => {
+          const near = lots.filter((l) => l.destination_id === place.id)
+          const dots = toMapDots(
+            [{ slug: place.id, destinationId: place.id, comparisonLotIds: near.map((l) => l.id) }],
+            [place],
+            near,
+          )[place.id]
+          // 같은 자리에 겹친 점은 하나만 그린다
+          const unique = [...new Map(dots.map((d) => [d.join(), d])).values()]
+          return [place.id, { lotCount: place.lot_count, dots: unique }]
+        }),
+      )
     })
   },
 )

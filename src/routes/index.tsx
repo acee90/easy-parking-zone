@@ -1,12 +1,20 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowRight, Compass, MapPin } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { EditorialGuideLinks } from '@/components/guides/EditorialGuideLinks'
-import { PopularDestinations } from '@/components/near/PopularDestinations'
+import { GuideDotMap } from '@/components/guides/GuideDotMap'
+import { GuideSection } from '@/components/guides/GuideSection'
+import { DestinationSearch } from '@/components/near/DestinationSearch'
 import { ParkingVisitLinks } from '@/components/wiki/ParkingVisitLinks'
 import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
+import { HOME_DESTINATIONS } from '@/lib/home-destinations'
 import { PARKING_REGIONS } from '@/lib/parking-regions'
+import { makeDestinationSlug } from '@/lib/slug'
+import { fetchHomeStations, type HomeStation } from '@/server/destinations'
 
 export const Route = createFileRoute('/')({
+  // 숫자와 그림은 못 불러와도 검색과 링크는 그대로 보여 준다
+  loader: () => fetchHomeStations().catch((): Record<string, HomeStation> => ({})),
+  staleTime: 60_000,
   head: () => ({
     links: [{ rel: 'canonical', href: 'https://easy-parking.xyz/' }],
   }),
@@ -14,81 +22,87 @@ export const Route = createFileRoute('/')({
 })
 
 function HomePage() {
+  const stations = Route.useLoaderData()
   return (
-    <main className="min-h-screen bg-zinc-100">
-      <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:space-y-6 md:py-10">
-        <section className="rounded-[10px] bg-white px-5 py-8 md:px-10 md:py-12">
-          <p className="text-sm font-semibold text-primary">출발 전 주차를 한 번 더 확인하세요</p>
-          <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight tracking-tight text-ink md:text-5xl">
+    <main className="min-h-screen bg-zinc-100 py-3 md:px-4 md:py-6">
+      <div className="mx-auto flex max-w-[680px] flex-col divide-y-8 divide-zinc-100 bg-white text-[17px] leading-[1.7] break-keep [overflow-wrap:anywhere] md:rounded-[10px] [&>*]:px-5 [&>*]:py-8">
+        <header className="flex flex-col gap-4 !pt-6">
+          <h1 className="m-0 text-[28px] font-extrabold leading-[1.3] tracking-[-0.03em] text-ink">
             처음 가는 곳도, 주차는 쉽게.
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-ink-2">
-            쉬운주차장은 전국 주차장의 위치, 요금과 운영시간, 주차 난이도를 살펴보고 목적지에 맞는
-            주차장을 찾는 서비스입니다. 주차장별 정보와 후기를 비교하고, 방문 전에는 최신 요금과
-            운영 여부를 다시 확인하세요.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link
-              to="/near"
-              className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary/90"
-            >
-              <MapPin className="size-4" />
-              목적지별 주차장 찾기
-            </Link>
-            <Link
-              to="/wiki"
-              className="inline-flex items-center gap-2 rounded-md border border-zinc-200 bg-white px-5 py-3 text-sm font-semibold text-ink hover:bg-zinc-50"
-            >
-              <Compass className="size-4" />
-              주차장 둘러보기
-            </Link>
-          </div>
-        </section>
-
-        <PopularDestinations />
-        <EditorialGuideLinks />
-        <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <section aria-labelledby="find-title" className="rounded-[10px] bg-white px-5 py-6">
-            <h2 id="find-title" className="text-xl font-bold text-ink">
-              어디에 주차하시나요?
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-ink-2">
-              지역별 주차장 정보를 살펴보거나 전체 목록에서 방문할 곳을 찾아보세요.
-            </p>
-            <nav aria-label="지역별 주차장" className="mt-4 flex flex-wrap gap-2">
-              {PARKING_REGIONS.map((region) => (
-                <Link
-                  key={region.label}
-                  to="/wiki/region/$region"
-                  params={{ region: region.label }}
-                  className="rounded-md border border-zinc-200 px-3 py-2 text-sm font-medium text-ink hover:border-primary hover:text-primary"
-                >
-                  {region.label} 주차장
-                </Link>
-              ))}
+          <DestinationSearch>
+            <nav aria-label="자주 찾는 역 주변 주차장" className="flex flex-col gap-1">
+              <h2 className="m-0 text-[14px] font-semibold text-ink-2">자주 찾는 역</h2>
+              <ul className="m-0 grid list-none grid-cols-2 gap-x-4 p-0">
+                {HOME_DESTINATIONS.map(({ id, name }) => (
+                  <li key={id} className="border-b border-zinc-100">
+                    <Link
+                      to="/near/$slug"
+                      params={{ slug: makeDestinationSlug(name, id) }}
+                      className="group flex min-h-[76px] items-center gap-3 py-2"
+                    >
+                      {stations[id] && <GuideDotMap dots={stations[id].dots} small />}
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-[18px] font-bold leading-[1.35] text-ink group-hover:text-primary">
+                          {name}
+                        </span>
+                        <span className="text-[14px] leading-[1.5] tabular-nums text-ink-2">
+                          주차장{stations[id] ? ` ${stations[id].lotCount}곳` : ''}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </nav>
-            <a
-              href="/wiki/all"
-              className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
-            >
-              전체 주차장 목록 <ArrowRight className="size-4" />
-            </a>
-            <ParkingVisitLinks />
-          </section>
+          </DestinationSearch>
+          <Link
+            to="/near"
+            className="flex min-h-12 items-center justify-center gap-1 rounded-[10px] bg-primary px-4 text-[17px] font-bold text-white transition-opacity hover:opacity-90"
+          >
+            전국 역에서 찾기
+            <ChevronRight aria-hidden="true" className="size-5" />
+          </Link>
+        </header>
 
-          <VerifiedGuideLinks />
-        </div>
+        <EditorialGuideLinks />
 
-        <section className="rounded-[10px] bg-white px-5 py-6" aria-labelledby="how-title">
-          <h2 id="how-title" className="text-xl font-bold text-ink">
-            쉬운주차장에서 확인할 수 있는 것
-          </h2>
-          <div className="mt-4 grid gap-4 text-sm leading-6 text-ink-2 md:grid-cols-3">
-            <p>목적지에서 가까운 주차장의 거리와 요금을 비교할 수 있습니다.</p>
-            <p>주차장 페이지에서 요금, 운영시간, 진입 정보와 이용 후기를 확인할 수 있습니다.</p>
-            <p>공식 안내를 확인한 주차장은 할인 조건과 방문 전 유의사항을 따로 정리합니다.</p>
-          </div>
-        </section>
+        <GuideSection title="지역별 주차장">
+          <nav aria-label="지역별 주차장" className="grid grid-cols-4 gap-2">
+            {PARKING_REGIONS.map((region) => (
+              <Link
+                key={region.label}
+                to="/wiki/region/$region"
+                params={{ region: region.label }}
+                className="flex min-h-11 items-center justify-center rounded-lg bg-zinc-100 text-[17px] font-semibold text-ink hover:text-primary"
+              >
+                {region.label}
+                <span className="sr-only"> 주차장</span>
+              </Link>
+            ))}
+          </nav>
+          <a
+            href="/wiki/all"
+            className="inline-flex min-h-11 w-fit items-center gap-1 text-[17px] font-semibold text-primary"
+          >
+            전체 주차장 목록 <ChevronRight aria-hidden="true" className="size-5" />
+          </a>
+        </GuideSection>
+
+        <VerifiedGuideLinks />
+        <ParkingVisitLinks />
+
+        <GuideSection title="쉬운주차장은">
+          <p className="m-0 text-ink-2">
+            전국 주차장의 위치, 요금과 운영시간, 주차 난이도를 살펴보고 목적지에 맞는 주차장을 찾는
+            서비스입니다. 요금과 운영 여부는 바뀔 수 있으니 방문 전에 한 번 더 확인하세요.
+          </p>
+          <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-ink-2">
+            <li>가까운 주차장의 거리와 1시간 요금을 비교합니다.</li>
+            <li>주차장마다 요금, 운영시간, 진입 정보와 이용 후기를 봅니다.</li>
+            <li>공식 안내를 확인한 곳은 할인 조건과 유의사항을 따로 정리합니다.</li>
+          </ul>
+        </GuideSection>
       </div>
     </main>
   )

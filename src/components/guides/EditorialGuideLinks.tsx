@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { GuideRow } from '@/components/guides/GuideRow'
+import { GuideSection } from '@/components/guides/GuideSection'
 import { EDITORIAL_GUIDES } from '@/lib/editorial-guides'
 
 // 홈에서는 많이 찾는 4곳만 보여 주고 나머지는 /guides 한 곳으로 보낸다 (같은 목록을 두 번 보여 주지 않는다)
@@ -12,27 +13,19 @@ export function EditorialGuideLinks() {
   ).filter((g): g is (typeof EDITORIAL_GUIDES)[number] => Boolean(g))
 
   return (
-    <section aria-labelledby="editorial-guides-title" className="rounded-[10px] bg-white px-5 py-6">
-      <h2 id="editorial-guides-title" className="text-xl font-bold text-ink">
-        핵심 목적지 주차 가이드
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-ink-2">
-        자주 찾는 역·상권의 주차장을 상황별로 골라 요금과 진입 주의사항을 정리했습니다.
-      </p>
-
-      <ul className="m-0 mt-1 list-none divide-y divide-zinc-100 p-0">
+    <GuideSection title="주차 가이드" sub="자주 찾는 역마다 어디에 댈지 골라 두었습니다">
+      <ul className="m-0 -my-2 list-none divide-y divide-zinc-100 p-0">
         {featured.map((guide) => (
           <GuideRow key={guide.slug} guide={guide} />
         ))}
       </ul>
-
       <Link
         to="/guides"
-        className="mt-3 flex min-h-12 items-center justify-center gap-1.5 rounded-[10px] bg-primary px-4 text-[15px] font-bold text-white transition-opacity hover:opacity-90"
+        className="flex min-h-12 items-center justify-center gap-1 rounded-[10px] bg-zinc-100 px-4 text-[17px] font-bold text-ink hover:text-primary"
       >
-        가이드 {EDITORIAL_GUIDES.length}편 전체 보기
-        <ArrowRight aria-hidden="true" className="size-4" />
+        가이드 {EDITORIAL_GUIDES.length}편 모두 보기
+        <ChevronRight aria-hidden="true" className="size-5" />
       </Link>
-    </section>
+    </GuideSection>
   )
 }
