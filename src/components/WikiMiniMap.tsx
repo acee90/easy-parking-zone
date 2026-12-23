@@ -7,6 +7,7 @@ import {
   NavermapsProvider,
   useNavermaps,
 } from 'react-naver-maps'
+import { MapErrorBoundary } from '@/components/MapErrorBoundary'
 import { getBearing, getDistance } from '@/lib/geo-utils'
 import { loadNaverMapSdk } from '@/lib/naver-map-sdk'
 import {
@@ -18,6 +19,8 @@ import {
 
 /** 데스크톱에서 지도 열이 넓어진 만큼 높이도 키워 비율을 맞춘다. */
 const MEDIA_HEIGHT_CLASS = 'h-[240px] md:h-[300px]'
+/** 화면 폭을 꽉 채우는 지도. 길과 입구가 보이려면 세로도 넉넉해야 한다. */
+const FULL_BLEED_HEIGHT_CLASS = 'h-[340px] border-y border-zinc-200 md:h-[380px]'
 
 type ViewMode = 'map' | 'roadview'
 type RoadviewState = 'idle' | 'loading' | 'ready' | 'unavailable' | 'error'
@@ -29,6 +32,8 @@ interface WikiMiniMapProps {
   previewImageUrl?: string
   /** 지도가 이미 있는 화면에서 로드뷰만 보여 줄 때 */
   roadviewOnly?: boolean
+  /** 모서리를 없애고 더 크게 그린다. 부모가 좌우 여백을 없애 준다 */
+  fullBleed?: boolean
 }
 
 interface PanoramaPov {
@@ -389,6 +394,7 @@ export function WikiMiniMap({
   name,
   previewImageUrl,
   roadviewOnly = false,
+  fullBleed = false,
 }: WikiMiniMapProps) {
   const [viewMode, setViewMode] = useState<ViewMode>(roadviewOnly ? 'roadview' : 'map')
   const [mapError, setMapError] = useState(false)
@@ -401,6 +407,11 @@ export function WikiMiniMap({
   useEffect(() => {
     let cancelled = false
     setMapError(false)
+    // 키 인증 실패는 SDK 가 이 전역 함수로만 알린다. 받지 않으면 빈 칸이 남는다
+    const mapWindow = window as Window & { navermap_authFailure?: () => void }
+    mapWindow.navermap_authFailure = () => {
+      if (!cancelled) setMapError(true)
+    }
 
     loadNaverMapSdk(import.meta.env.VITE_NAVER_MAP_CLIENT_ID ?? '')
       .then(() => {
@@ -413,6 +424,7 @@ export function WikiMiniMap({
 
     return () => {
       cancelled = true
+      delete mapWindow.navermap_authFailure
     }
   }, [mapRetryKey])
 
@@ -421,16 +433,23 @@ export function WikiMiniMap({
     if (nextView === 'map') setRoadviewState('idle')
   }
 
+  const mapErrorNotice = (
+    <MediaErrorState
+      label="지도를 불러오지 못했습니다"
+      onRetry={() => setMapRetryKey((key) => key + 1)}
+    />
+  )
+
   return (
     <section
-      className={`relative overflow-hidden rounded-[10px] bg-zinc-100 ${MEDIA_HEIGHT_CLASS}`}
+      className={`relative overflow-hidden bg-zinc-100 ${fullBleed ? FULL_BLEED_HEIGHT_CLASS : `rounded-[10px] ${MEDIA_HEIGHT_CLASS}`}`}
     >
       {/* 탭을 별도 바로 쌓지 않고 미디어 위에 띄운다 — 표면 중첩을 없애고 지도 높이를 확보. */}
       {!roadviewOnly && (
         <div
           role="tablist"
           aria-label="주차장 위치 미디어"
-          className="absolute left-3 top-3 z-10 flex gap-0.5 rounded-full bg-white/90 p-0.5 backdrop-blur-sm"
+          className="absolute left-3 top-3 z-10 flex gap-0.5 rounded-full bg-white p-0.5 shadow-[0_1px_4px_rgb(0_0_0/0.18)]"
         >
           {(['map', 'roadview'] as const).map((mode) => {
             const isSelected = viewMode === mode
@@ -441,7 +460,7 @@ export function WikiMiniMap({
                 role="tab"
                 aria-selected={isSelected}
                 aria-controls={`parking-location-${mode}`}
-                className={`h-7 cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`h-11 cursor-pointer rounded-full px-5 text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   isSelected ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-900'
                 }`}
                 onClick={() => selectView(mode)}
@@ -456,30 +475,30 @@ export function WikiMiniMap({
       <div className="relative h-full">
         {viewMode === 'map' ? (
           <div id="parking-location-map" role="tabpanel" className="h-full w-full">
-            {mapError ? (
-              <MediaErrorState
-                label="지도를 불러오지 못했습니다"
-                onRetry={() => setMapRetryKey((key) => key + 1)}
-              />
-            ) : sdkReady ? (
-              <NavermapsProvider ncpKeyId={import.meta.env.VITE_NAVER_MAP_CLIENT_ID ?? ''}>
-                <MapDiv style={{ width: '100%', height: '100%' }}>
-                  <MiniMapInner key={`${lat}:${lng}`} lat={lat} lng={lng} name={name} />
-                </MapDiv>
-              </NavermapsProvider>
-            ) : previewImageUrl ? (
-              <img
-                src={previewImageUrl}
-                alt={`${name} 위치 및 주변 주차장 요약`}
-                width={1200}
-                height={630}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <MediaLoadingState label="지도를 불러오는 중입니다" />
-            )}
+            {/* SDK 는 인증에 실패하면 지도를 걷어 내는 도중에도 예외를 낸다. 지도보다 오래 남는 바깥에서 막는다 */}
+            <MapErrorBoundary key={mapRetryKey} fallback={mapErrorNotice}>
+              {mapError ? (
+                mapErrorNotice
+              ) : sdkReady ? (
+                <NavermapsProvider ncpKeyId={import.meta.env.VITE_NAVER_MAP_CLIENT_ID ?? ''}>
+                  <MapDiv style={{ width: '100%', height: '100%' }}>
+                    <MiniMapInner key={`${lat}:${lng}`} lat={lat} lng={lng} name={name} />
+                  </MapDiv>
+                </NavermapsProvider>
+              ) : previewImageUrl ? (
+                <img
+                  src={previewImageUrl}
+                  alt={`${name} 위치 및 주변 주차장 요약`}
+                  width={1200}
+                  height={630}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <MediaLoadingState label="지도를 불러오는 중입니다" />
+              )}
+            </MapErrorBoundary>
           </div>
         ) : (
           <div

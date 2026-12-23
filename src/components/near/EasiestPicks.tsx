@@ -39,7 +39,6 @@ export function EasiestPicks({ picks }: { picks: DestinationLot[] }) {
 
   return (
     <SectionShell
-      large
       title="초보 운전자에게 쉬운 곳"
       sub={`${picks.length}곳`}
       note="이용자 후기가 3건 이상이고 쉬움 점수가 3.3점(무난) 이상인 주차장만 추천합니다. 주차장 유형만으로 추정한 점수는 근거로 쓰지 않았습니다."

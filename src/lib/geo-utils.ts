@@ -95,6 +95,27 @@ export function getBeginnerBadge(difficulty: {
   return score < 2.0 ? 'hard' : null
 }
 
+/**
+ * 상세페이지의 쉬움 한 줄. 리뷰 3건 전에는 한두 사람의 경험이라 점수를 앞세우지 않는다.
+ * `average` 는 실제 이용자 별점의 평균이고, 3건부터 쓰는 `score` 는 구조까지 합친 점수다.
+ */
+export function describeEase(
+  difficulty: { score: number | null; reliability?: Reliability },
+  reviewCount: number,
+  average: number | null,
+): string {
+  if (reviewCount <= 0) return '아직 후기 없음'
+  const score = getEvidencedScore(difficulty)
+  if (reviewCount >= MIN_BADGE_REVIEWS && score !== null) {
+    return `쉬움 점수 ${score.toFixed(1)} · ${getDifficultyLabel(score)} · 이용자 ${reviewCount.toLocaleString('ko-KR')}명`
+  }
+  if (average === null) return `이용자 ${reviewCount}명이 평가`
+  const word = average >= 3.5 ? '쉬웠다고' : average >= 2.5 ? '보통이었다고' : '어려웠다고'
+  if (reviewCount === 1) return `이용자 1명이 ${word} 평가`
+  const level = average >= 3.5 ? '쉬움' : average >= 2.5 ? '보통' : '어려움'
+  return `이용자 ${reviewCount}명 평가 · 평균 ${level}`
+}
+
 /** 신뢰도 등급 → 뱃지 표시 정보 (null = 뱃지 불필요) */
 export function getReliabilityBadge(reliability: Reliability | undefined): {
   label: string

@@ -71,7 +71,7 @@ export function ReportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-sm">
+          <DialogTitle className="flex items-center gap-2 text-[18px]">
             <Flag className="size-4 text-red-500" />
             신고하기
           </DialogTitle>
@@ -81,7 +81,7 @@ export function ReportDialog({
           {reasons.map(({ code, label }) => (
             <label
               key={code}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
+              className={`flex items-center gap-2.5 px-3 min-h-11 py-2 rounded-lg cursor-pointer transition-colors ${
                 selected === code ? 'bg-red-50 ring-1 ring-red-200' : 'hover:bg-gray-50'
               }`}
             >
@@ -93,7 +93,7 @@ export function ReportDialog({
                 onChange={() => setSelected(code)}
                 className="accent-red-500"
               />
-              <span className="text-xs">{label}</span>
+              <span className="text-[16px]">{label}</span>
             </label>
           ))}
         </div>
@@ -105,12 +105,12 @@ export function ReportDialog({
             maxLength={200}
             rows={2}
             placeholder="신고 사유를 입력해주세요"
-            className="w-full rounded-md border px-2.5 py-1.5 text-xs resize-none"
+            className="w-full rounded-md border px-3 py-2 text-[16px] resize-none"
           />
         )}
 
         {submitError && (
-          <p className="text-xs text-red-500 text-center">
+          <p className="text-[14px] text-red-700 text-center">
             신고 접수에 실패했습니다. 잠시 후 다시 시도해주세요.
           </p>
         )}
@@ -119,7 +119,7 @@ export function ReportDialog({
           type="button"
           onClick={handleSubmit}
           disabled={!selected || submitting || (selected === 'other' && detail.trim().length < 2)}
-          className="w-full rounded-md bg-red-500 py-2.5 text-xs font-medium text-white hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center justify-center gap-1.5"
+          className="w-full rounded-md bg-red-700 min-h-11 py-2.5 text-[16px] font-bold text-white hover:bg-red-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center justify-center gap-1.5"
         >
           {submitting ? (
             <>
@@ -134,7 +134,7 @@ export function ReportDialog({
   )
 }
 
-/** 신고 버튼 (인라인용, pill 형태로 통일) */
+/** 후기 줄 안에 두는 신고 버튼 */
 export function ReportButton({
   targetType,
   targetId,
@@ -155,7 +155,7 @@ export function ReportButton({
           e.stopPropagation()
           setOpen(true)
         }}
-        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/70 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-sm transition-colors hover:border-red-100 hover:bg-red-50 hover:text-red-600"
+        className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 px-2 text-[14px] text-muted-foreground hover:text-ink"
         title="신고"
       >
         <Flag className="size-3.5" />

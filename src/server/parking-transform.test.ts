@@ -44,6 +44,18 @@ function makeRow(overrides: Partial<ParkingLotRow> = {}): ParkingLotRow {
 }
 
 describe('rowToParkingLot', () => {
+  it('말이 안 되는 추가 요금은 버리고 기본요금은 남긴다', () => {
+    const { pricing } = rowToParkingLot(makeRow({ extra_time: 10, extra_fee: 4_001_300 }))
+    expect(pricing).toMatchObject({ baseTime: 30, baseFee: 1000, extraTime: 0, extraFee: 0 })
+  })
+
+  it('옆 주차장 값이 복사된 곳은 요금과 면수를 비운다', () => {
+    const lot = rowToParkingLot(makeRow({ id: 'KA-25766279' }))
+    expect(lot.totalSpaces).toBe(0)
+    expect(lot.pricing).toMatchObject({ baseTime: 0, baseFee: 0, extraFee: 0 })
+    expect(lot.pricing.dailyMax).toBeUndefined()
+  })
+
   it('오래된 무료 플래그로 목적지 표에 구매 할인을 종일 무료로 표시하지 않는다', () => {
     const lot = rowToParkingLot(
       makeRow({ id: 'KA-1512554530', is_free: 1, base_time: null, base_fee: 0 }),

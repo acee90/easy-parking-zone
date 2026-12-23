@@ -2,7 +2,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ChevronLeft, MessageSquare, Star } from 'lucide-react'
 import { useState } from 'react'
 import { UserReviewCard } from '@/components/parking-reputation/UserReviewCard'
-import { getEvidencedScore } from '@/lib/geo-utils'
+import { getEvidencedScore, MIN_BADGE_REVIEWS } from '@/lib/geo-utils'
 import { makeParkingSlug, parseIdFromSlug } from '@/lib/slug'
 import { fetchParkingDetail } from '@/server/parking'
 import { deleteReview, fetchUserReviews } from '@/server/reviews'
@@ -46,7 +46,7 @@ function ReviewsListPage() {
       .catch(() => {})
   }
 
-  const avgScore = getEvidencedScore(lot.difficulty)
+  const avgScore = reviews.length >= MIN_BADGE_REVIEWS ? getEvidencedScore(lot.difficulty) : null
 
   return (
     <div className="min-h-screen bg-zinc-100">
@@ -74,13 +74,17 @@ function ReviewsListPage() {
         <section className="mb-10 rounded-2xl bg-white p-8">
           <div className="flex flex-col items-center gap-6 text-center md:flex-row md:text-left">
             <div className="flex flex-col items-center gap-2 md:items-start md:border-r md:border-zinc-100 md:pr-10">
-              <span className="text-sm font-bold text-zinc-500">쉬움 평균 점수</span>
+              <span className="text-sm font-bold text-zinc-500">쉬움 점수</span>
               <div className="flex items-baseline gap-2">
                 <span className="text-6xl font-black text-zinc-900">
                   {avgScore === null ? '-' : avgScore.toFixed(1)}
                 </span>
               </div>
-              <p className="text-xs text-zinc-500">주차장 구조와 이용자 리뷰를 합친 점수</p>
+              <p className="text-[14px] text-zinc-500">
+                {avgScore === null
+                  ? '리뷰가 3건 모이면 점수를 보여 드려요'
+                  : '주차장 구조와 이용자 리뷰를 합친 점수'}
+              </p>
             </div>
             <div className="flex flex-1 flex-col gap-1">
               <div className="flex items-center gap-2 text-xl font-bold text-zinc-900">

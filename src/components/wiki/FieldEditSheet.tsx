@@ -35,8 +35,11 @@ export function FieldEditSheet({
   onOpenChange,
   onSubmitted,
   fieldSources = DEFAULT_FIELD_SOURCES,
+  returnFocus,
 }: {
   lot: ParkingLot
+  /** 닫힌 뒤 초점을 돌려줄 곳. 없으면 초점이 문서 맨 위로 간다 */
+  returnFocus?: () => void
   group: FieldGroup | null
   fieldSources?: FieldSources
   open: boolean
@@ -53,7 +56,12 @@ export function FieldEditSheet({
           transform 을 건드리면 Radix 의 슬라이드 애니메이션과 부딪친다. */}
       <SheetContent
         side="bottom"
-        className="mx-auto max-h-[92vh] w-full overflow-y-auto rounded-t-2xl px-5 pt-5 pb-6 sm:max-w-[440px]"
+        onCloseAutoFocus={(event) => {
+          if (!returnFocus) return
+          event.preventDefault()
+          returnFocus()
+        }}
+        className="mx-auto max-h-[92vh] w-full overflow-y-auto break-keep rounded-t-2xl px-5 pt-5 pb-6 sm:max-w-[440px]"
       >
         <FieldEditForm
           key={group}
@@ -127,14 +135,14 @@ function FieldEditForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 pb-2">
       <SheetHeader className="gap-1 px-0">
         <SheetTitle className="text-[18px]">{FIELD_GROUP_LABELS[group]} 제보</SheetTitle>
-        <SheetDescription className="text-[12.5px]">
+        <SheetDescription className="text-[14px]">
           현재: <span className="font-semibold text-ink-2">{currentValueText(lot, group)}</span>
         </SheetDescription>
       </SheetHeader>
 
       {/* 반영 방식을 **먼저** 말한다 */}
       <p
-        className={`rounded-lg px-3 py-2 text-[12px] leading-relaxed ${
+        className={`rounded-lg px-3 py-2 text-[14px] leading-relaxed ${
           willApplyNow ? 'bg-good-tint text-good' : 'bg-hair-2 text-ink-2'
         }`}
       >
@@ -150,27 +158,27 @@ function FieldEditForm({
       {group === 'spaces' && <SpacesFields payload={payload} setPayload={setPayload} />}
 
       <label className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-semibold text-ink-2">어떻게 아셨나요? (선택)</span>
+        <span className="text-[14px] font-semibold text-ink-2">어떻게 아셨나요? (선택)</span>
         <input
           type="text"
           value={sourceNote}
           maxLength={200}
           onChange={(e) => setSourceNote(e.target.value)}
           placeholder="현장 요금표에서 확인했어요"
-          className="rounded-lg border border-zinc-200 px-3 py-2 text-[14px] outline-none focus:border-zinc-400"
+          className="rounded-lg border border-zinc-200 min-h-11 px-3 py-2 text-[16px] outline-none focus:border-zinc-400"
         />
       </label>
 
-      {error && <p className="text-[12.5px] font-semibold text-risk">{error}</p>}
+      {error && <p className="text-[14px] font-semibold text-risk">{error}</p>}
 
       <button
         type="submit"
         disabled={busy}
-        className="rounded-lg bg-primary px-4 py-3 text-[15px] font-bold text-primary-foreground disabled:opacity-50"
+        className="rounded-lg bg-primary px-4 py-3 text-[17px] font-bold text-primary-foreground disabled:opacity-50"
       >
         {busy ? '보내는 중…' : '제보하기'}
       </button>
-      <p className="text-[11px] leading-relaxed text-faint">
+      <p className="text-[14px] leading-relaxed text-muted-foreground">
         로그인하면 제보 이력이 남아요. 잘못된 정보는 관리자가 되돌립니다.
       </p>
     </form>
@@ -180,7 +188,7 @@ function FieldEditForm({
 // ── 그룹별 입력 ───────────────────────────────────────────────
 
 const inputClass =
-  'w-full rounded-lg border border-zinc-200 px-3 py-2 text-[15px] tabular-nums outline-none focus:border-zinc-400'
+  'w-full rounded-lg border border-zinc-200 min-h-11 px-3 py-2 text-[16px] tabular-nums outline-none focus:border-zinc-400'
 
 type FieldsProps = {
   payload: Record<string, unknown>
@@ -202,7 +210,7 @@ function NumberField({
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[12px] font-semibold text-ink-2">{label}</span>
+      <span className="text-[14px] font-semibold text-ink-2">{label}</span>
       <div className="flex items-center gap-2">
         <input
           type="number"
@@ -213,7 +221,7 @@ function NumberField({
           placeholder={placeholder}
           className={inputClass}
         />
-        <span className="shrink-0 text-[13px] text-muted-foreground">{suffix}</span>
+        <span className="shrink-0 text-[14px] text-muted-foreground">{suffix}</span>
       </div>
     </label>
   )
@@ -251,7 +259,7 @@ function FeeFields({ payload, setPayload }: FieldsProps) {
             type="button"
             aria-pressed={isFree === opt.value}
             onClick={() => setPayload((p) => ({ ...p, isFree: opt.value }))}
-            className={`flex-1 rounded-lg px-4 py-2.5 text-[14px] font-bold transition-colors ${
+            className={`flex-1 rounded-lg min-h-11 px-4 py-2.5 text-[14px] font-bold transition-colors ${
               isFree === opt.value
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-zinc-100 text-zinc-700'
@@ -302,7 +310,7 @@ function FeeFields({ payload, setPayload }: FieldsProps) {
             placeholder="비워 두면 상한 없음"
           />
           {preview !== null && (
-            <p className="text-[12.5px] tabular-nums text-muted-foreground">
+            <p className="text-[14px] tabular-nums text-muted-foreground">
               1시간 예상 <span className="font-bold text-ink">{preview.toLocaleString()}원</span>
             </p>
           )}
@@ -325,7 +333,7 @@ function TimeRow({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-14 shrink-0 text-[12px] font-semibold text-ink-2">{label}</span>
+      <span className="w-14 shrink-0 text-[14px] font-semibold text-ink-2">{label}</span>
       {/* 모바일 기본 시간 선택기를 그대로 쓴다 — 직접 만든 위젯보다 실수가 적다 */}
       <input
         type="time"
@@ -353,7 +361,7 @@ function HoursFields({ payload, setPayload }: FieldsProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex items-center gap-2.5">
+      <label className="min-h-11 flex items-center gap-2.5">
         <input
           type="checkbox"
           checked={all24}
@@ -371,14 +379,14 @@ function HoursFields({ payload, setPayload }: FieldsProps) {
             end={weekday.end}
             onChange={(next) => setPayload((p) => ({ ...p, weekday: next }))}
           />
-          <label className="flex items-center gap-2.5">
+          <label className="min-h-11 flex items-center gap-2.5">
             <input
               type="checkbox"
               checked={sameAsWeekday}
               onChange={(e) => setPayload((p) => ({ ...p, sameAsWeekday: e.target.checked }))}
               className="size-4"
             />
-            <span className="text-[13px] text-ink-2">토·공휴일도 같아요</span>
+            <span className="text-[14px] text-ink-2">토·공휴일도 같아요</span>
           </label>
           {!sameAsWeekday && (
             <>

@@ -30,7 +30,7 @@ describe('LotFacilitySummarySection', () => {
   it('구조 안내, 공식 출처 구분, null 문자열 필터링을 수행한다', () => {
     const guide = getVerifiedParkingGuide('KA-1869470080')
     render(<LotFacilitySummarySection lot={makeLot()} verifiedGuide={guide} />)
-    expect(screen.getByText('방문 전 기본 정보')).toBeTruthy()
+    expect(screen.getByText('이용 정보')).toBeTruthy()
     expect(screen.getByText('노상 주차장')).toBeTruthy()
     expect(screen.getByText(/평행주차/)).toBeTruthy()
     expect(screen.getByText('카드')).toBeTruthy()
@@ -47,6 +47,6 @@ describe('LotFacilitySummarySection', () => {
     )
     expect(screen.getByText(/대형 노외 주차장/)).toBeTruthy()
     expect(screen.getByText('입구 차단기 있음')).toBeTruthy()
-    expect(screen.getByText('공공데이터 · 이용자 제보 반영')).toBeTruthy()
+    expect(screen.getByText('지도·주차 서비스 등록 정보 · 이용자 제보 반영')).toBeTruthy()
   })
 })

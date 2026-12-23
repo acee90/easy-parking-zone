@@ -1,103 +1,90 @@
-import { Clock, Phone, Tag } from 'lucide-react'
-import { ParkingActionGroup } from '@/components/ParkingActionGroup'
+import { ChevronDown } from 'lucide-react'
 import { WikiMiniMap } from '@/components/WikiMiniMap'
+import { ApproachPoints } from '@/components/wiki/ApproachPoints'
 import { SectionShell } from '@/components/wiki/SectionShell'
-import { getEvidencedScore } from '@/lib/geo-utils'
+import { getApproachPoints, splitSentences } from '@/lib/approach-points'
 import { parkingOgImagePath } from '@/lib/og-image'
-import { formatOperatingHours, formatPhone } from '@/lib/parking-display'
+import type { ParkingVisitCheck } from '@/lib/parking-visit-checks'
+import type { StoredDifficultyNotes } from '@/lib/stored-difficulty-notes'
 import type { ParkingLot } from '@/types/parking'
 
+export interface SavedNote {
+  title: string
+  text: string
+}
+
 /**
- * 위치 — 지도 · 길찾기 · 방문 전 확인 항목
- *
- * 예전에는 지도를 히어로 오른쪽에 붙여 정보 4 : 지도 6 으로 나눴다.
- * 지도를 전폭으로 내리면 이름·지표가 한 줄로 펴지고 지도도 넓어진다.
- *
- * 운영시간이 여기 있는 이유: 구조화 데이터로 `openingHoursSpecification` 을 내보내는데
- * 화면에 없으면 **검색엔진에만 보이는 값**이 된다. 별점 마크업에서 이미 한 번 겪은 문제다.
+ * 들어가는 길. 화면 폭을 꽉 채운 지도로 시작해 조심할 점을 아이콘으로 보이고,
+ * 글은 한 문장만 남긴 뒤 나머지를 접는다.
  */
 export function LotLocationSection({
   lot,
-  visitTip,
+  visitCheck,
+  notes,
+  difficultyNotes,
 }: {
   lot: ParkingLot
-  /** 후기 종합에서 뽑은 방문 팁 — "방문 전 확인 항목"이라는 이 섹션 성격과 맞아 여기 둔다 */
-  visitTip?: string | null
+  visitCheck?: ParkingVisitCheck
+  /** 저장된 안내 요약. 앞의 것부터 대표 문장으로 쓴다 */
+  notes: SavedNote[]
+  /** 공식 안내가 있는 곳에서 저장된 요약 대신 보여 주는 난이도 문장 */
+  difficultyNotes?: StoredDifficultyNotes | null
 }) {
-  const operatingHours = formatOperatingHours(lot.operatingHours)
-  const phoneLabel = formatPhone(lot.phone)
-  const score = getEvidencedScore(lot.difficulty)
+  const points = getApproachPoints(lot, visitCheck)
+  const saved = difficultyNotes ? [{ title: '진입할 때', text: difficultyNotes.text }] : notes
+  const folded = [
+    ...(visitCheck ? [{ title: visitCheck.topic, text: visitCheck.advice }] : []),
+    ...saved,
+  ]
+  // 그림으로 이미 말한 곳에서는 같은 문장을 되풀이하지 않는다
+  const lead = points.length === 0 ? splitSentences(saved[0]?.text)[0] : undefined
+  const hasMore = folded.length > 1 || (folded[0]?.text ?? '') !== (lead ?? '')
+  const savedOn = difficultyNotes?.savedOn ? ` (${difficultyNotes.savedOn} 저장)` : ''
+  const basis = [
+    visitCheck ? '운전자 후기' : null,
+    saved.length > 0 ? `예전 글과 후기를 AI가 요약해 저장한 안내${savedOn}` : null,
+  ].filter(Boolean)
 
   return (
-    <SectionShell title="위치" sub="지도 · 로드뷰">
-      <div className="flex flex-col gap-3">
-        <WikiMiniMap
-          lat={lot.lat}
-          lng={lot.lng}
-          name={lot.name}
-          previewImageUrl={parkingOgImagePath(lot.id)}
-        />
-
-        <div className="flex flex-wrap items-center gap-2">
-          <ParkingActionGroup
+    <SectionShell title="들어가는 길">
+      <div className="flex flex-col gap-5">
+        <div className="-mx-4 sm:-mx-6">
+          <WikiMiniMap
             lat={lot.lat}
             lng={lot.lng}
             name={lot.name}
-            lotId={lot.id}
-            navigationButtonClassName="h-[38px]"
+            previewImageUrl={parkingOgImagePath(lot.id)}
+            fullBleed
           />
-          {phoneLabel && (
-            <a
-              href={`tel:${phoneLabel}`}
-              aria-label={`전화 ${phoneLabel}`}
-              className="inline-flex h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-hair-2 px-3.5 text-[12.5px] font-semibold text-ink-2 transition-colors hover:bg-hair active:bg-hair"
-            >
-              <Phone className="size-3.5 shrink-0" />
-              <span className="hidden sm:inline">{phoneLabel}</span>
-            </a>
-          )}
         </div>
 
-        <div className="flex flex-col gap-2 text-[13px] sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-6">
-          <div className="flex items-start gap-2">
-            <Clock className="mt-0.5 size-3.5 shrink-0 text-faint" />
-            <div>
-              <div className={operatingHours.isUnknown ? 'text-faint' : 'text-ink-2'}>
-                {operatingHours.primary}
-              </div>
-              {operatingHours.secondary && (
-                <div className="text-[11.5px] text-faint">{operatingHours.secondary}</div>
-              )}
-            </div>
-          </div>
+        <ApproachPoints points={points} />
 
-          {lot.poiTags && lot.poiTags.length > 0 && (
-            <div className="flex items-start gap-2">
-              <Tag className="mt-0.5 size-3.5 shrink-0 text-faint" />
-              <div className="flex flex-wrap gap-1.5">
-                {lot.poiTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full bg-hair-2 px-2.5 py-[3px] text-[11px] font-bold text-ink-2"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {visitTip && (
-          <div className="text-[14px] leading-relaxed text-ink-2">
-            <span className="mb-0.5 block text-[13px] font-bold text-ink">
-              {score !== null && score >= 4.0
-                ? '방문 팁 (초보 추천)'
-                : score !== null && score < 2.0
-                  ? '방문 팁 (주의 필요)'
-                  : '방문 팁'}
-            </span>
-            {visitTip}
+        {basis.length > 0 && (
+          <div className="flex flex-col gap-1">
+            {lead && <p className="m-0 text-ink">{lead}</p>}
+            <p className="m-0 text-[14px] leading-[1.55] text-muted-foreground">
+              {basis.join('와 ')}를 참고했습니다. 지금 현장과 다를 수 있습니다.
+            </p>
+            {hasMore && (
+              <details className="group">
+                <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-[14px] font-semibold text-primary [&::-webkit-details-marker]:hidden">
+                  안내 글 전체 보기
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                  />
+                </summary>
+                <div className="flex flex-col gap-4 pt-1">
+                  {folded.map((note) => (
+                    <div key={note.title}>
+                      <h3 className="m-0 mb-1 text-[18px] font-bold text-ink">{note.title}</h3>
+                      <p className="m-0 whitespace-pre-line text-ink-2">{note.text}</p>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
           </div>
         )}
       </div>

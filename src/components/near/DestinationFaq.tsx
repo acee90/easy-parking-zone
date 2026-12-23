@@ -60,7 +60,7 @@ export function buildDestinationFaq(
 export function DestinationFaq({ items }: { items: DestinationFaqItem[] }) {
   if (items.length === 0) return null
   return (
-    <SectionShell large title="자주 묻는 질문" sub={`${items.length}문항`}>
+    <SectionShell title="자주 묻는 질문" sub={`${items.length}문항`}>
       <dl className="m-0 flex flex-col divide-y divide-zinc-100">
         {items.map((it) => (
           <div key={it.q} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">

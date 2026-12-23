@@ -1,5 +1,5 @@
 import { isUnconfirmedFree } from '@/lib/free-parking'
-import { getEvidencedScore } from '@/lib/geo-utils'
+import { getEvidencedScore, MIN_BADGE_REVIEWS } from '@/lib/geo-utils'
 import { formatOperatingHours, formatPricing } from '@/lib/parking-display'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
@@ -69,6 +69,8 @@ function buildPricingAnswer(lot: ParkingLot): string | null {
 function buildDifficultyAnswer(lot: ParkingLot): string | null {
   const score = getEvidencedScore(lot.difficulty)
   if (score === null) return '아직 이용자 후기가 없어 쉬움 점수를 매기지 않았습니다.'
+  if (lot.difficulty.reviewCount < MIN_BADGE_REVIEWS)
+    return `이용자 후기가 ${lot.difficulty.reviewCount}건뿐이라 아직 쉬움 점수를 매기지 않았습니다. 남겨진 후기와 로드뷰를 먼저 확인하세요.`
   const s = score.toFixed(1)
   if (score >= 4.0) return `쉬움 점수 ${s}점으로 초보운전자도 편하게 이용할 수 있습니다.`
   if (score >= 3.3)

@@ -161,7 +161,7 @@ function DestinationPage() {
             </section>
           )}
           {nearby.length > 0 && (
-            <SectionShell large title="가까운 다른 목적지" sub="직선거리 순">
+            <SectionShell title="가까운 다른 목적지" sub="직선거리 순">
               <ul className="flex flex-wrap gap-x-5">
                 {nearby.map((d) => (
                   <li key={d.id}>

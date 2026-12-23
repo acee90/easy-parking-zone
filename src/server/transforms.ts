@@ -5,6 +5,7 @@
  */
 
 import { buildDifficultyCondition } from '@/lib/filter-utils'
+import { dropUnreliablePricing, hasCopiedValues } from '@/lib/unreliable-lots'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import { stripSiteChrome } from '@/server/crawlers/lib/strip-site-chrome'
 import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
@@ -83,6 +84,18 @@ function toNumber(value: unknown): number | null {
   return null
 }
 
+function rowToPricing(row: ParkingLotRow): ParkingLot['pricing'] {
+  return dropUnreliablePricing(row.id, {
+    isFree: row.is_free === 1,
+    baseTime: toNumber(row.base_time) ?? 0,
+    baseFee: toNumber(row.base_fee) ?? 0,
+    extraTime: toNumber(row.extra_time) ?? 0,
+    extraFee: toNumber(row.extra_fee) ?? 0,
+    dailyMax: toNumber(row.daily_max) ?? undefined,
+    monthlyPass: toNumber(row.monthly_pass) ?? undefined,
+  })
+}
+
 export function rowToParkingLot(row: ParkingLotRow): ParkingLot {
   const score = row.avg_score ?? null
   return {
@@ -93,22 +106,14 @@ export function rowToParkingLot(row: ParkingLotRow): ParkingLot {
     address: row.address,
     lat: row.lat,
     lng: row.lng,
-    totalSpaces: toNumber(row.total_spaces) ?? 0,
+    totalSpaces: hasCopiedValues(row.id) ? 0 : (toNumber(row.total_spaces) ?? 0),
     freeSpaces: toNumber(row.free_spaces) ?? undefined,
     operatingHours: {
       weekday: { start: row.weekday_start, end: row.weekday_end },
       saturday: { start: row.saturday_start, end: row.saturday_end },
       holiday: { start: row.holiday_start, end: row.holiday_end },
     },
-    pricing: getVerifiedParkingGuide(row.id)?.pricing ?? {
-      isFree: row.is_free === 1,
-      baseTime: toNumber(row.base_time) ?? 0,
-      baseFee: toNumber(row.base_fee) ?? 0,
-      extraTime: toNumber(row.extra_time) ?? 0,
-      extraFee: toNumber(row.extra_fee) ?? 0,
-      dailyMax: toNumber(row.daily_max) ?? undefined,
-      monthlyPass: toNumber(row.monthly_pass) ?? undefined,
-    },
+    pricing: getVerifiedParkingGuide(row.id)?.pricing ?? rowToPricing(row),
     difficulty: {
       score,
       reviewCount: row.review_count,

@@ -28,7 +28,12 @@ describe('FAQ 난이도 답변', () => {
       '아직 이용자 후기가 없어 쉬움 점수를 매기지 않았습니다.',
     )
   })
-  it('후기가 뒷받침하는 점수는 그대로 답한다', () => {
-    expect(answer({ score: 3.6, reviewCount: 1, reliability: 'estimated' })).toContain('3.6점')
+  it('후기가 한두 건이면 점수로 말하지 않는다', () => {
+    const text = answer({ score: 3.6, reviewCount: 1, reliability: 'estimated' })
+    expect(text).toContain('1건뿐')
+    expect(text).not.toContain('3.6')
+  })
+  it('후기 3건부터 점수로 답한다', () => {
+    expect(answer({ score: 3.6, reviewCount: 3, reliability: 'confirmed' })).toContain('3.6점')
   })
 })

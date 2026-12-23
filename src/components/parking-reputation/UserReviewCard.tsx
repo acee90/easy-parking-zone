@@ -17,17 +17,11 @@ export function UserReviewCard({
 }) {
   return (
     <div
-      className={`group relative flex h-[228px] w-full flex-col rounded-[10px] bg-white p-4 ${bordered ? 'border border-zinc-200' : ''}`}
+      className={`flex h-full w-full flex-col rounded-[10px] bg-white p-4 ${bordered ? 'border border-zinc-200' : ''}`}
     >
-      {!review.isMine && (
-        <div className="absolute right-3 top-3 opacity-0 transition-opacity group-hover:opacity-100">
-          <ReportButton targetType="review" targetId={review.id} parkingLotId={lotId} />
-        </div>
-      )}
-
-      <div className="mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="relative">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="shrink-0">
             {review.author.profileImage ? (
               <img
                 src={review.author.profileImage}
@@ -40,24 +34,31 @@ export function UserReviewCard({
               </div>
             )}
           </div>
-          <div className="flex flex-col">
-            <span className="text-base font-bold text-zinc-900">{review.author.nickname}</span>
-            <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-[17px] font-bold text-zinc-900">
+              {review.author.nickname}
+            </span>
+            <div className="flex flex-wrap items-center gap-x-2">
               <StarDisplay score={review.scores.overall} />
-              <span className="text-xs text-zinc-400">{review.createdAt.slice(0, 10)}</span>
+              <span className="whitespace-nowrap text-[14px] text-muted-foreground">
+                {review.createdAt.slice(0, 10)}
+              </span>
             </div>
           </div>
         </div>
+        {!review.isMine && (
+          <ReportButton targetType="review" targetId={review.id} parkingLotId={lotId} />
+        )}
       </div>
 
       {review.comment && (
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <p className="line-clamp-5 text-sm leading-relaxed text-zinc-700">{review.comment}</p>
-        </div>
+        <p className="flex-1 whitespace-pre-line text-[17px] leading-[1.6] text-ink [overflow-wrap:anywhere]">
+          {review.comment}
+        </p>
       )}
 
       {review.sourceType && (
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-[14px] text-muted-foreground">
           외부 출처 후기
           {review.sourceUrl && (
             <a
@@ -77,7 +78,7 @@ export function UserReviewCard({
           <button
             type="button"
             onClick={onDelete}
-            className="text-xs font-medium text-red-500 hover:text-red-700 hover:underline"
+            className="min-h-11 cursor-pointer text-[14px] font-semibold text-red-700 hover:underline"
           >
             삭제하기
           </button>

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ParkingLot } from '@/types/parking'
-import { FeeCalculatorSection } from './FeeCalculatorSection'
+import { StayFeeSection } from './StayFeeSection'
 
 function makeLot(over: Partial<ParkingLot> = {}): ParkingLot {
   return {
@@ -29,27 +29,36 @@ function makeLot(over: Partial<ParkingLot> = {}): ParkingLot {
   }
 }
 
-describe('FeeCalculatorSection 시맨틱 요금표', () => {
+describe('StayFeeSection 시맨틱 요금표', () => {
   it('운영시간 안의 시간대별 예상 요금을 table로 출력한다', () => {
-    render(<FeeCalculatorSection lot={makeLot()} />)
+    render(<StayFeeSection lot={makeLot()} />)
     const table = screen.getByRole('table')
     expect(table.textContent).toContain('30분')
     expect(table.textContent).toContain('1,000원')
     expect(table.textContent).toContain('1시간')
     expect(table.textContent).toContain('2,500원')
     expect(table.textContent).toContain('8시간')
-    // 09:00-18:00 (540분) 초과 구간인 종일(1440분)은 표와 버튼 모두에서 제외한다.
-    expect(table.textContent).not.toContain('종일')
+    // 09:00-18:00 (540분) 초과 구간인 24시간은 뺀다
+    expect(table.textContent).not.toContain('24시간')
   })
 
   it('추가 요금이 누락된 불완전 요금표는 렌더하지 않는다', () => {
     const { container } = render(
-      <FeeCalculatorSection
+      <StayFeeSection
         lot={makeLot({
           pricing: { isFree: false, baseTime: 30, baseFee: 1000, extraTime: 0, extraFee: 0 },
         })}
       />,
     )
+    expect(container.firstChild).toBeNull()
+  })
+
+  it('시간 주차가 안 되는 곳과 무료 표기에는 그리지 않는다', () => {
+    const { container, rerender } = render(
+      <StayFeeSection lot={makeLot({ notes: '거주자주차제 전용' })} />,
+    )
+    expect(container.firstChild).toBeNull()
+    rerender(<StayFeeSection lot={makeLot({ pricing: { ...makeLot().pricing, isFree: true } })} />)
     expect(container.firstChild).toBeNull()
   })
 })

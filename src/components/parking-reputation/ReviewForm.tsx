@@ -70,14 +70,16 @@ export function ReviewForm({
     //
     // 크게 그리는 이유: 후기를 모으는 게 이 사이트의 정체성인데, 앞서 여백을 줄이면서
     // 한 줄로 눌러놨더니 페이지에서 가장 안 보이는 블록이 됐다.
-    <div className="rounded-[10px] bg-zinc-50 px-4 py-5 sm:px-5">
+    <div className="rounded-[10px] bg-zinc-50 px-4 py-4 sm:px-5">
       <div className="flex flex-col items-center gap-3 text-center">
         <div>
-          <p className="text-[17px] font-extrabold tracking-[-0.015em] text-ink">
+          <p className="text-[18px] font-extrabold tracking-[-0.015em] text-ink">
             주차하기 쉬웠나요?
           </p>
-          <p className="mt-1 text-[13px] text-ink-2">
-            {hasScore ? MICROCOPY[overallScore] : '다음 사람을 위해 별점을 남겨주세요'}
+          <p className="mt-1 text-[14px] text-ink-2">
+            {hasScore
+              ? `${overallScore}점 · ${MICROCOPY[overallScore]}${Number.isInteger(overallScore) ? ' (한 번 더 누르면 반 점 낮게)' : ''}`
+              : '다음 사람을 위해 별점을 남겨주세요'}
           </p>
         </div>
         <StarRatingInput value={overallScore} onChange={setOverallScore} size="xl" />
@@ -92,7 +94,7 @@ export function ReviewForm({
               onChange={(e) => setGuestNickname(e.target.value)}
               placeholder="닉네임 (선택)"
               maxLength={20}
-              className="w-full rounded-lg bg-white px-3 py-2 text-sm transition-shadow focus:outline-none focus:ring-2 focus:ring-ring/60"
+              className="w-full rounded-lg bg-white px-3 py-2.5 text-[16px] transition-shadow focus:outline-none focus:ring-2 focus:ring-ring/60"
             />
           )}
 
@@ -102,22 +104,26 @@ export function ReviewForm({
             maxLength={200}
             rows={3}
             placeholder="진입로, 주차면 크기, 통로 여유, 출차 난이도 등 경험을 적어주세요 (선택)"
-            className="w-full resize-none rounded-lg bg-white px-3 py-2 text-sm leading-relaxed transition-shadow focus:outline-none focus:ring-2 focus:ring-ring/60"
+            className="w-full resize-none rounded-lg bg-white px-3 py-2.5 text-[16px] leading-relaxed transition-shadow focus:outline-none focus:ring-2 focus:ring-ring/60"
           />
 
-          {error && <p className="text-xs text-red-500">{error}</p>}
+          {error && (
+            <p role="alert" className="text-[14px] text-red-700">
+              {error}
+            </p>
+          )}
 
           <button
             type="button"
             onClick={handleSubmit}
             disabled={submitting}
-            className="w-full cursor-pointer rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full cursor-pointer rounded-lg bg-primary min-h-12 text-[17px] font-bold text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? '등록 중...' : '평가 등록'}
           </button>
 
           {!session && (
-            <p className="text-center text-xs text-muted-foreground">
+            <p className="text-center text-[14px] text-ink-2">
               로그인하면 리뷰를 수정/삭제할 수 있어요
             </p>
           )}

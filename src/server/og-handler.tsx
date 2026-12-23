@@ -4,6 +4,7 @@ import { isUnconfirmedFree } from '@/lib/free-parking'
 import { isValidCoord, type ProjectedPin, projectPins } from '@/lib/og-image'
 import { formatTimeRange } from '@/lib/parking-display'
 import { estimateFee, isAllDayFree } from '@/lib/parking-fee'
+import { dropUnreliablePricing, hasCopiedValues } from '@/lib/unreliable-lots'
 import { estimateVerifiedFee, getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import { latBandSql } from '@/server/geo-sql'
 
@@ -12,6 +13,8 @@ const FALLBACK_OG_URL = `${SITE_URL}/og-image.png`
 const OG_WIDTH = 1200
 const OG_HEIGHT = 630
 const MAP_SIZE = 380
+/** 그림 내용이 바뀌면 올린다. 전에 저장한 그림을 다시 쓰지 않게 한다 */
+const RENDER_REVISION = 2
 const CACHE_CONTROL = 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400'
 const BASE_FONT_CHARS =
   '0123456789,.-·:/()~%+원면곳분시간쉬운주차장easy-parking.xyz유료무료공식안내확인정보목적지비교가이드기본운영반경최저가까운상시종일평일미상없음위치기준주변분포'
@@ -127,7 +130,7 @@ function toPricing(row: PricingRow) {
 function estimateRow1h(id: string, row: PricingRow): number | null {
   const guide = getVerifiedParkingGuide(id)
   if (guide) return estimateVerifiedFee(guide, 60)
-  return estimateFee(toPricing(row), 60)
+  return estimateFee(dropUnreliablePricing(id, toPricing(row)), 60)
 }
 
 function truncateText(value: string, maxChars: number): string {
@@ -322,7 +325,7 @@ async function loadWikiCardData(lotId: string, db: D1Database): Promise<OgCardDa
   if (!lot) return null
 
   const verifiedGuide = getVerifiedParkingGuide(lot.id)
-  const effectivePricing = verifiedGuide?.pricing ?? toPricing(lot)
+  const effectivePricing = verifiedGuide?.pricing ?? dropUnreliablePricing(lot.id, toPricing(lot))
   const fee1h = verifiedGuide
     ? estimateVerifiedFee(verifiedGuide, 60)
     : estimateFee(effectivePricing, 60)
@@ -367,7 +370,7 @@ async function loadWikiCardData(lotId: string, db: D1Database): Promise<OgCardDa
     end: lot.weekday_end ?? '',
   })
   const spacesText =
-    lot.total_spaces != null && Number(lot.total_spaces) > 0
+    !hasCopiedValues(lot.id) && lot.total_spaces != null && Number(lot.total_spaces) > 0
       ? `${Number(lot.total_spaces).toLocaleString('ko-KR')}면`
       : '정보 없음'
   const feeText = isFreeLabel
@@ -777,7 +780,7 @@ export async function handleOgImage(
   if (!target) return new Response(null, { status: 404 })
 
   const cache = getEdgeCache(options.cache)
-  const cacheKey = new Request(`${SITE_URL}${pathname}`, { method: 'GET' })
+  const cacheKey = new Request(`${SITE_URL}${pathname}?r=${RENDER_REVISION}`, { method: 'GET' })
 
   if (method === 'GET' && cache) {
     const cached = await cache.match(cacheKey)

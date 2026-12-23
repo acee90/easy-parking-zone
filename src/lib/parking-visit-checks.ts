@@ -1,8 +1,21 @@
+import type { ApproachPointKind } from '@/lib/approach-points'
+
+export interface ParkingVisitCheck {
+  id: string
+  /** 상세페이지 그림 표지의 종류 */
+  kind: ApproachPointKind
+  name: string
+  contentUpdatedAt: string
+  topic: string
+  advice: string
+}
+
 // 2026-12-13에 요금·평일 운영시간·면수와 직접 작성한 후기를 함께 확인한 곳.
 // 현장 상황은 바뀔 수 있어, 개인의 경험을 확정된 운영 정책으로 안내하지 않는다.
-export const PARKING_VISIT_CHECKS = [
+export const PARKING_VISIT_CHECKS: ParkingVisitCheck[] = [
   {
     id: 'KA-25766279',
+    kind: 'spiral',
     name: '현대백화점 압구정본점 주차장',
     contentUpdatedAt: '2026-12-13',
     topic: '나선형 진입로',
@@ -11,6 +24,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: '104-2-000008',
+    kind: 'crowded',
     name: '능동 공영주차장',
     contentUpdatedAt: '2026-12-13',
     topic: '주말 오후 입차 대기',
@@ -19,6 +33,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: '104-2-000007',
+    kind: 'narrowBay',
     name: '자양4동 공영',
     contentUpdatedAt: '2026-12-13',
     topic: '양꼬치거리 주차 공간',
@@ -27,6 +42,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: 'KA-20590323',
+    kind: 'narrowEntry',
     name: '망우본동공영주차장',
     contentUpdatedAt: '2026-12-13',
     topic: '주택가 골목 진입',
@@ -35,6 +51,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: '118-2-000026',
+    kind: 'narrowBay',
     name: '문래근린공원공영주차장',
     contentUpdatedAt: '2026-12-13',
     topic: '경차 구역과 출차 공간',
@@ -43,6 +60,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: 'KA-743539329',
+    kind: 'oneWay',
     name: '흑석빗물펌프장 공영노외주차장',
     contentUpdatedAt: '2026-12-13',
     topic: '일방통행 진입 방향',
@@ -51,6 +69,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: '124-2-000004',
+    kind: 'wideEntry',
     name: '안말 공영주차장',
     contentUpdatedAt: '2026-12-13',
     topic: '출입구 폭',
@@ -59,6 +78,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: '233-2-000090',
+    kind: 'slope',
     name: '노작마을',
     contentUpdatedAt: '2026-12-13',
     topic: '경사로와 출구 차단기',
@@ -67,6 +87,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: 'KA-192783506',
+    kind: 'narrowEntry',
     name: '동탄호수공원지하 공영주차장',
     contentUpdatedAt: '2026-12-13',
     topic: '지하 진입로와 주차 공간',
@@ -75,6 +96,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: 'KA-20590280',
+    kind: 'crowded',
     name: '대인시장 공영주차장',
     contentUpdatedAt: '2026-12-13',
     topic: '시장 진입로 혼잡',
@@ -83,6 +105,7 @@ export const PARKING_VISIT_CHECKS = [
   },
   {
     id: '396-2-000025',
+    kind: 'dark',
     name: '도마마을 다랭이논 주차장',
     contentUpdatedAt: '2026-12-13',
     topic: '야간 조명과 보행 동선',
