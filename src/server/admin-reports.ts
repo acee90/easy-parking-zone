@@ -3,6 +3,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { eq, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
 import { createAuth } from '@/lib/auth'
+import { enqueueScoreRecompute } from '@/server/queues/score-recompute'
 
 // --- Auth helpers (same pattern as admin.ts) ---
 
@@ -80,13 +81,10 @@ export const fetchContentReports = createServerFn({ method: 'GET' })
     if (status !== 'all') conditions.push(`cr.status = '${status}'`)
     const where = `WHERE ${conditions.join(' AND ')}`
 
-    const countRows = await db.all(
-      sql.raw(`SELECT COUNT(*) as total FROM content_reports cr ${where}`),
-    )
-    const total = (countRows[0] as { total: number } | undefined)?.total ?? 0
-
-    const rows = await db.all(
-      sql`SELECT cr.id, cr.target_type, cr.target_id, cr.parking_lot_id,
+    const [countRows, rows] = await Promise.all([
+      db.all(sql.raw(`SELECT COUNT(*) as total FROM content_reports cr ${where}`)),
+      db.all(
+        sql`SELECT cr.id, cr.target_type, cr.target_id, cr.parking_lot_id,
               p.name as lot_name, cr.reason, cr.detail, cr.status,
               cr.created_at, cr.resolved_at, ur.comment as target_title, ur.source_url as target_url
        FROM content_reports cr
@@ -95,7 +93,9 @@ export const fetchContentReports = createServerFn({ method: 'GET' })
        ${sql.raw(where)}
        ORDER BY cr.created_at DESC
        LIMIT ${limit} OFFSET ${offset}`,
-    )
+      ),
+    ])
+    const total = (countRows[0] as { total: number } | undefined)?.total ?? 0
 
     const items: AdminReportItem[] = (
       rows as unknown as {
@@ -171,13 +171,7 @@ export const resolveReport = createServerFn({ method: 'POST' })
 
     if (!report) throw new Error('신고를 찾을 수 없습니다')
 
-    // 승인 시 대상 콘텐츠 처리
-    if (data.action === 'resolve' && report.targetType === 'review') {
-      await db.delete(schema.userReviews).where(eq(schema.userReviews.id, report.targetId))
-    }
-
-    // 신고 상태 업데이트
-    await db
+    const updateReport = db
       .update(schema.contentReports)
       .set({
         status: data.action === 'resolve' ? 'resolved' : 'dismissed',
@@ -186,6 +180,25 @@ export const resolveReport = createServerFn({ method: 'POST' })
         resolvedAt: sql`datetime('now')`,
       })
       .where(eq(schema.contentReports.id, data.reportId))
+
+    // 승인하면 대상 리뷰도 지운다. 둘 중 하나만 반영되지 않게 한 배치로 보낸다
+    if (data.action === 'resolve' && report.targetType === 'review') {
+      const [deleted] = await db.batch([
+        db
+          .delete(schema.userReviews)
+          .where(eq(schema.userReviews.id, report.targetId))
+          .returning({ parkingLotId: schema.userReviews.parkingLotId }),
+        updateReport,
+      ])
+      if (deleted[0]) {
+        await enqueueScoreRecompute({
+          lotId: deleted[0].parkingLotId,
+          reason: 'review_deleted',
+        })
+      }
+    } else {
+      await updateReport
+    }
 
     return { ok: true }
   })

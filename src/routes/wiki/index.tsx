@@ -53,7 +53,7 @@ async function loadWikiHome() {
   const POOL = 30
 
   // 넓은 주차장 TOP (주차면 수 기준). 노상은 도로 구간 전체가 한 행이라 면수가 부풀려져 있다 (시화공단 내 도로 4,261면)
-  const spaciousRows = await db.all(
+  const spaciousQuery = db.all(
     sql.raw(
       `${LOT_SELECT}
       FROM parking_lots p
@@ -65,7 +65,7 @@ async function loadWikiHome() {
   )
 
   // 초보 추천 TOP
-  const easyRows = await db.all(
+  const easyQuery = db.all(
     sql.raw(
       `${LOT_SELECT}
       FROM parking_lots p
@@ -77,7 +77,7 @@ async function loadWikiHome() {
   )
 
   // 무료 주차장
-  const freeRows = await db.all(
+  const freeQuery = db.all(
     sql.raw(
       `${LOT_SELECT}
       FROM parking_lots p
@@ -97,7 +97,7 @@ async function loadWikiHome() {
   )
 
   // 최근 리뷰 달린 주차장 (사용자 리뷰 최신순)
-  const recentlyReviewedRows = await db.all(
+  const recentlyReviewedQuery = db.all(
     sql.raw(
       `${LOT_SELECT}
       FROM parking_lots p
@@ -117,20 +117,29 @@ async function loadWikiHome() {
   const regionCaseSql = PARKING_REGIONS.flatMap((region) =>
     region.prefixes.map((prefix) => `WHEN p.address LIKE '${prefix}%' THEN '${region.label}'`),
   ).join(' ')
-  const regionCountRows = (await db.all(
+  const regionCountQuery = db.all(
     sql.raw(
       `SELECT CASE ${regionCaseSql} END AS label, COUNT(*) AS cnt
       FROM parking_lots p
       GROUP BY label`,
     ),
-  )) as Array<{ label: string | null; cnt: number }>
+  ) as Promise<Array<{ label: string | null; cnt: number }>>
+
+  const [spaciousRows, easyRows, freeRows, recentlyReviewedRows, regionCountRows, siteStats] =
+    await Promise.all([
+      spaciousQuery,
+      easyQuery,
+      freeQuery,
+      recentlyReviewedQuery,
+      regionCountQuery,
+      fetchSiteStats(),
+    ])
+
   const countByLabel = new Map(regionCountRows.map((row) => [row.label, Number(row.cnt)]))
   const regions: RegionCount[] = PARKING_REGIONS.map((region) => ({
     label: region.label,
     count: countByLabel.get(region.label) ?? 0,
   })).filter((region) => region.count > 0)
-
-  const siteStats = await fetchSiteStats()
 
   return {
     spacious: curateLots(toLots(spaciousRows), 12),

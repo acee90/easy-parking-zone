@@ -69,7 +69,7 @@ async function loadRegionHub(region: ParkingRegion) {
   // prefixes는 PARKING_REGIONS 상수 — 사용자 입력이 아니므로 sql.raw 안전.
   const regionWhere = region.prefixes.map((prefix) => `p.address LIKE '${prefix}%'`).join(' OR ')
 
-  const statsRow = (await db.get(
+  const statsQuery = db.get(
     sql.raw(
       `SELECT COUNT(*) AS lot_count,
               (SELECT COUNT(*) FROM user_reviews ur JOIN parking_lots rp ON rp.id = ur.parking_lot_id
@@ -77,9 +77,9 @@ async function loadRegionHub(region: ParkingRegion) {
         FROM parking_lots p
         WHERE ${regionWhere}`,
     ),
-  )) as { lot_count: number; review_count: number } | null
+  ) as Promise<{ lot_count: number; review_count: number } | null>
 
-  const easyRows = await db.all(
+  const easyQuery = db.all(
     sql.raw(
       `${LOT_SELECT}
         FROM parking_lots p
@@ -90,7 +90,7 @@ async function loadRegionHub(region: ParkingRegion) {
     ),
   )
 
-  const freeRows = await db.all(
+  const freeQuery = db.all(
     sql.raw(
       `${LOT_SELECT}
         FROM parking_lots p
@@ -110,28 +110,38 @@ async function loadRegionHub(region: ParkingRegion) {
   )
 
   // 색인 실험 처치 그룹만 집계를 보여준다 (docs/exec-plans/region-hub-indexing-2026-09-14.md).
-  // 지역 전체를 읽는다(rows_read 약 5.4만) — 캐시로 지역당 1시간 1회
-  let stats: RegionStats | null = null
-  if (ENRICHED_REGIONS.has(region.label)) {
-    const statRows = (await db.all(
-      sql.raw(
-        `SELECT p.type, p.is_free, p.total_spaces, p.weekday_start, p.weekday_end,
-            p.base_time, p.base_fee, p.extra_time, p.extra_fee, p.daily_max, p.address
-          FROM parking_lots p
-          WHERE ${regionWhere}`,
-      ),
-    )) as RegionStatsRow[]
-    stats = computeRegionStats(statRows, region.prefixes)
-  }
+  // 지역 전체를 읽는다 — 캐시로 지역당 1시간 1회
+  const enrichedQuery = ENRICHED_REGIONS.has(region.label)
+    ? (db.all(
+        sql.raw(
+          `SELECT p.type, p.is_free, p.total_spaces, p.weekday_start, p.weekday_end,
+              p.base_time, p.base_fee, p.extra_time, p.extra_fee, p.daily_max, p.address
+            FROM parking_lots p
+            WHERE ${regionWhere}`,
+        ),
+      ) as Promise<RegionStatsRow[]>)
+    : null
+
+  const [statsRow, easyRows, freeRows, enrichedRows, destinationIndex, curatedLinks] =
+    await Promise.all([
+      statsQuery,
+      easyQuery,
+      freeQuery,
+      enrichedQuery,
+      fetchDestinationIndex(),
+      loadCuratedLotLinks(),
+    ])
+  const stats: RegionStats | null =
+    enrichedRows && computeRegionStats(enrichedRows, region.prefixes)
 
   // 지역 목적지를 전부 잇는다. 목적지 페이지가 허브에서 한 번에 닿아야 크롤러가 찾는다.
   const featuredIds = new Set(POPULAR_DESTINATIONS.map((d) => d.id))
-  const destinations = (await fetchDestinationIndex())
+  const destinations = destinationIndex
     .filter((d) => d.region === region.label)
     .sort((a, b) => Number(featuredIds.has(b.id)) - Number(featuredIds.has(a.id)))
     .map(({ id, name, slug }) => ({ id, name, slug }))
 
-  const guides = (await loadCuratedLotLinks()).filter((lot) => lot.region === region.label)
+  const guides = curatedLinks.filter((lot) => lot.region === region.label)
 
   return {
     label: region.label,

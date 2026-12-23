@@ -3,7 +3,6 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { eq, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
-import { createAuth } from '@/lib/auth'
 import {
   type FieldGroup,
   type FieldPayload,
@@ -13,6 +12,7 @@ import {
 } from '@/lib/lot-field-groups'
 import { resolveTransition, SAME_IP_COOLDOWN_SQL } from '@/lib/lot-field-transitions'
 import { checkRateLimit, getClientIP } from '@/server/rate-limit'
+import { getSessionUserId } from '@/server/session'
 import type { ParkingLot } from '@/types/parking'
 
 async function hashIP(ip: string): Promise<string> {
@@ -21,16 +21,6 @@ async function hashIP(ip: string): Promise<string> {
   return Array.from(new Uint8Array(hash))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('')
-}
-
-async function getSessionUserId(request: Request): Promise<string | null> {
-  try {
-    const auth = createAuth()
-    const session = await auth.api.getSession({ headers: request.headers })
-    return session?.user?.id ?? null
-  } catch {
-    return null
-  }
 }
 
 export interface SubmitFieldEditInput {
