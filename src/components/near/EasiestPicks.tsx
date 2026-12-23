@@ -39,6 +39,7 @@ export function EasiestPicks({ picks }: { picks: DestinationLot[] }) {
 
   return (
     <SectionShell
+      large
       title="초보 운전자에게 쉬운 곳"
       sub={`${picks.length}곳`}
       note="이용자 후기가 3건 이상이고 쉬움 점수가 3.3점(무난) 이상인 주차장만 추천합니다. 주차장 유형만으로 추정한 점수는 근거로 쓰지 않았습니다."
@@ -56,15 +57,15 @@ export function EasiestPicks({ picks }: { picks: DestinationLot[] }) {
                 <Link
                   to="/wiki/$slug"
                   params={{ slug: makeParkingSlug(lot.name, lot.id) }}
-                  className="truncate text-[15px] font-bold text-ink hover:underline"
+                  className="truncate text-[17px] font-bold text-ink hover:underline"
                 >
                   {lot.name}
                 </Link>
-                <p className="m-0 text-[12.5px] text-muted-foreground">
+                <p className="m-0 text-[14px] text-muted-foreground">
                   직선 {dl.distanceM}m · 도보 약 {dl.walkMinutes}분
                 </p>
               </div>
-              <span className="shrink-0 text-[13px] font-semibold tabular-nums text-ink">
+              <span className="shrink-0 text-[14px] font-semibold tabular-nums text-ink">
                 {getDifficultyIcon(score)} {getDifficultyLabel(score)}
                 {score !== null && (
                   <span className="ml-1 text-muted-foreground">{score.toFixed(1)}</span>

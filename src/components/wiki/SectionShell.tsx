@@ -16,6 +16,7 @@ export function SectionShell({
   note,
   children,
   id,
+  large = false,
 }: {
   title: string
   /** 제목 오른쪽 끝에 붙는 짧은 수치·범위 설명 */
@@ -24,14 +25,25 @@ export function SectionShell({
   note?: string
   children: ReactNode
   id?: string
+  /** 역 페이지처럼 본문이 큰 화면에서 쓰는 크기 (제목 20px, 보조 글 13px) */
+  large?: boolean
 }) {
+  const small = large ? 'text-[13px]' : 'text-[11.5px]'
   return (
     <section id={id} className="flex flex-col">
       <div className="mb-[11px] flex flex-wrap items-center justify-between gap-2.5">
-        <h2 className="m-0 text-[17px] font-extrabold tracking-[-0.015em] text-ink">{title}</h2>
-        {sub && <span className="text-[11.5px] tabular-nums text-muted-foreground">{sub}</span>}
+        <h2
+          className={`m-0 font-extrabold tracking-[-0.015em] text-ink ${large ? 'text-[20px]' : 'text-[17px]'}`}
+        >
+          {title}
+        </h2>
+        {sub && <span className={`tabular-nums text-muted-foreground ${small}`}>{sub}</span>}
       </div>
-      {note && <p className="-mt-1 mb-[11px] text-[11.5px] text-faint">{note}</p>}
+      {note && (
+        <p className={`-mt-1 mb-[11px] ${small} ${large ? 'text-muted-foreground' : 'text-faint'}`}>
+          {note}
+        </p>
+      )}
       {children}
     </section>
   )

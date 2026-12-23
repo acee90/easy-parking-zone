@@ -17,6 +17,8 @@ const ADSENSE_CLIENT = 'ca-pub-1181606382178400'
 
 export const Route = createRootRoute({
   loader: () => fetchSiteStats(),
+  // 화면을 옮길 때마다 통계를 다시 묻지 않는다
+  staleTime: 5 * 60_000,
   component: RootComponent,
   head: () => ({
     meta: [
