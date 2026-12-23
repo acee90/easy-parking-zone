@@ -10,6 +10,7 @@ import {
   normalizeSearchQuery,
   parseKakaoPlaces,
 } from '@/lib/search-query'
+import { cachedJson } from '@/server/cache-json'
 import { mergeFieldEdits } from '@/server/field-edits-merge'
 import { ALL_DAY_FREE_SQL } from '@/server/parking-price-sql'
 import { checkRateLimit } from '@/server/rate-limit'
@@ -383,7 +384,14 @@ export const fetchNearbyPlaces = createServerFn({ method: 'GET' })
   })
 
 /** 지역 가이드 목록: 16개 반값여행 지역 통계 */
-export const fetchGuideList = createServerFn({ method: 'GET' }).handler(async () => {
+// 반값여행 가이드는 지역마다 주소 LIKE로 전체 테이블을 훑는다. 집계가 자주 바뀌지 않으므로 하루 캐시한다.
+const GUIDE_CACHE_TTL = 60 * 60 * 24
+
+export const fetchGuideList = createServerFn({ method: 'GET' }).handler(() =>
+  cachedJson('halfprice-guide-list-v1', GUIDE_CACHE_TTL, loadGuideList),
+)
+
+async function loadGuideList() {
   const { REGIONS } = await import('@/lib/regions')
   const db = getDb()
 
@@ -411,7 +419,7 @@ export const fetchGuideList = createServerFn({ method: 'GET' }).handler(async ()
   )
 
   return results.filter((r) => r.total > 0)
-})
+}
 
 /** 지역 가이드 상세: 초보추천/무료/넓은 주차장 + 관광 스팟 */
 export const fetchGuideDetail = createServerFn({ method: 'GET' })
@@ -420,67 +428,72 @@ export const fetchGuideDetail = createServerFn({ method: 'GET' })
     const { findRegion } = await import('@/lib/regions')
     const region = findRegion(data.slug)
     if (!region) return null
+    return cachedJson(`halfprice-guide-detail-v1/${region.slug}`, GUIDE_CACHE_TTL, () =>
+      loadGuideDetail(region),
+    )
+  })
 
-    const db = getDb()
-    const prefix = region.prefix
-    const likeClause = `(p.address LIKE '${prefix}%' OR p.address LIKE '%${prefix}%')`
+async function loadGuideDetail(region: typeof import('@/lib/regions').REGIONS[number]) {
+  const db = getDb()
+  const prefix = region.prefix
+  const likeClause = `(p.address LIKE '${prefix}%' OR p.address LIKE '%${prefix}%')`
 
-    const [summaryRow, easyRows, freeRows, largeRows] = await Promise.all([
-      db.get(
-        sql.raw(
-          `SELECT COUNT(*) as total,
+  const [summaryRow, easyRows, freeRows, largeRows] = await Promise.all([
+    db.get(
+      sql.raw(
+        `SELECT COUNT(*) as total,
             SUM(CASE WHEN ${ALL_DAY_FREE_SQL} THEN 1 ELSE 0 END) as free_count,
             ROUND(AVG(CASE WHEN total_spaces > 0 THEN total_spaces END), 0) as avg_spaces
           FROM parking_lots p WHERE ${likeClause}`,
-        ),
-      ) as Promise<{ total: number; free_count: number; avg_spaces: number | null }>,
-      db.all(
-        sql.raw(
-          `SELECT p.*, s.final_score as avg_score,
+      ),
+    ) as Promise<{ total: number; free_count: number; avg_spaces: number | null }>,
+    db.all(
+      sql.raw(
+        `SELECT p.*, s.final_score as avg_score,
             COALESCE(s.review_count, 0) as review_count,
             s.reliability
           FROM parking_lots p
           LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
           WHERE ${likeClause} AND (p.curation_tag = 'easy' OR s.final_score >= 3.5)
           ORDER BY s.final_score DESC LIMIT 10`,
-        ),
       ),
-      db.all(
-        sql.raw(
-          `SELECT p.*, s.final_score as avg_score,
+    ),
+    db.all(
+      sql.raw(
+        `SELECT p.*, s.final_score as avg_score,
             COALESCE(s.review_count, 0) as review_count,
             s.reliability
           FROM parking_lots p
           LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
           WHERE ${likeClause} AND ${ALL_DAY_FREE_SQL}
           ORDER BY p.total_spaces DESC LIMIT 10`,
-        ),
       ),
-      db.all(
-        sql.raw(
-          `SELECT p.*, s.final_score as avg_score,
+    ),
+    db.all(
+      sql.raw(
+        `SELECT p.*, s.final_score as avg_score,
             COALESCE(s.review_count, 0) as review_count,
             s.reliability
           FROM parking_lots p
           LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
           WHERE ${likeClause} AND p.total_spaces >= 200
           ORDER BY p.total_spaces DESC LIMIT 10`,
-        ),
       ),
-    ])
+    ),
+  ])
 
-    return {
-      region: { name: region.name, province: region.province, slug: region.slug },
-      summary: {
-        total: summaryRow?.total ?? 0,
-        freeCount: summaryRow?.free_count ?? 0,
-        avgSpaces: summaryRow?.avg_spaces ?? 0,
-      },
-      easy: (easyRows as unknown as ParkingLotRow[]).map(rowToParkingLot),
-      free: (freeRows as unknown as ParkingLotRow[]).map(rowToParkingLot),
-      large: (largeRows as unknown as ParkingLotRow[]).map(rowToParkingLot),
-    }
-  })
+  return {
+    region: { name: region.name, province: region.province, slug: region.slug },
+    summary: {
+      total: summaryRow?.total ?? 0,
+      freeCount: summaryRow?.free_count ?? 0,
+      avgSpaces: summaryRow?.avg_spaces ?? 0,
+    },
+    easy: (easyRows as unknown as ParkingLotRow[]).map(rowToParkingLot),
+    free: (freeRows as unknown as ParkingLotRow[]).map(rowToParkingLot),
+    large: (largeRows as unknown as ParkingLotRow[]).map(rowToParkingLot),
+  }
+}
 
 /** 카카오 키워드 장소 검색 (목적지 → 주변 주차장 찾기용) */
 export const searchPlaces = createServerFn({ method: 'GET' })
