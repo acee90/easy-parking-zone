@@ -5,6 +5,7 @@
 - [쉬움 점수와 리뷰 재계산](references/scoring-recompute.md)
 - [기본정보 보강](references/basic-info-enrichment-strategy.md)과 [이용자 제보](references/lot-field-edits.md)
 - [운영](references/RELIABILITY.md), [보안](references/SECURITY.md), [리뷰 기준](references/REVIEW.md), [검증 명령](references/QUALITY_SCORE.md)
+- [방문 많은 주차장 순위(GA4)](references/ga4-top-lots.md)
 - [화면 설계](design-docs/surface-rules.md)와 [개발 계획](exec-plans)
 
 ## 데이터 정책 변경 기록

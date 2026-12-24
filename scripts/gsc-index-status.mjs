@@ -99,9 +99,9 @@ export function pickAuth(env) {
   )
 }
 
-export function refreshTokenParams(credentials) {
+export function refreshTokenParams(credentials, name = 'GSC_OAUTH_JSON') {
   for (const key of ['client_id', 'client_secret', 'refresh_token']) {
-    if (!credentials?.[key]) throw new Error(`GSC_OAUTH_JSON에 ${key}가 없습니다.`)
+    if (!credentials?.[key]) throw new Error(`${name}에 ${key}가 없습니다.`)
   }
   return {
     grant_type: 'refresh_token',
@@ -111,7 +111,7 @@ export function refreshTokenParams(credentials) {
   }
 }
 
-async function requestToken(params) {
+export async function requestToken(params) {
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
