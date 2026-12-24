@@ -4,8 +4,8 @@ import { nearestDestinations } from './near/nearby'
 import { parkingPath } from './slug'
 
 describe('buildCuratedLotLinks', () => {
-  it('사이트맵 주차장 21곳을 주소의 지역에 붙인다', () => {
-    expect(CURATED_LOT_IDS).toHaveLength(21)
+  it('사이트맵 주차장 23곳을 주소의 지역에 붙인다', () => {
+    expect(CURATED_LOT_IDS).toHaveLength(23)
     const links = buildCuratedLotLinks({
       'KA-1869470080': '서울 성동구 성수동2가 289-10',
       'KA-1716643525': '대전 동구 정동 1-1',

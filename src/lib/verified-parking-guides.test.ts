@@ -33,6 +33,8 @@ describe('공식 요금 조건의 경계', () => {
     ['KA-615967192', 6000, 12000],
     ['KA-1716643525', 2100, 3900],
     ['KA-17938383', 3000, 7800],
+    ['KA-17951268', 1800, 3600],
+    ['NV-1269999605_372655455', 1500, 4500],
   ] as const)('%s의 할인 전 1·2시간 요금을 공식 단위로 계산한다', (id, first, second) => {
     const guide = getVerifiedParkingGuide(id)
     if (!guide) throw new Error(id)
