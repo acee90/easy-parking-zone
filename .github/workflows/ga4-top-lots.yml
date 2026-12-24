@@ -1,0 +1,55 @@
+name: GA4 방문 많은 주차장 순위
+
+# 수동으로만 실행한다. 결과는 "방문 많은 주차장 순위" 이슈에 댓글로 남긴다.
+# 저장소가 공개라서 로그·요약·이슈를 누구나 볼 수 있다. 순위만 남기고 조회 수는 쓰지 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "순위를 매길 기간(최근 며칠, 어제까지)"
+        required: false
+        default: "90"
+      top:
+        description: "순위에 넣을 주차장 수 (최대 100)"
+        required: false
+        default: "30"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  rank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 저장소 시크릿 GA4_OAUTH_JSON이 필요하다. 만드는 순서는 docs/references/ga4-top-lots.md에 있다.
+      - name: GA4에서 순위 읽기
+        env:
+          GA4_OAUTH_JSON: ${{ secrets.GA4_OAUTH_JSON }}
+          GA4_DAYS: ${{ inputs.days }}
+          GA4_TOP: ${{ inputs.top }}
+          GA4_OUT: ga4-top-lots.md
+        run: node scripts/ga4-top-lots.mjs
+
+      - name: 순위를 이슈 댓글로 남기기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="방문 많은 주차장 순위"
+          NUM=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -z "$NUM" ]; then
+            URL=$(gh issue create --title "$TITLE" --body "scripts/ga4-top-lots.mjs 결과를 댓글로 쌓는 이슈입니다. 공개 저장소라서 조회 수는 적지 않습니다. 닫지 마세요.")
+            NUM=${URL##*/}
+          fi
+          {
+            echo "### 실행 $(date -u +'%F %T') UTC (run ${{ github.run_id }})"
+            echo
+            cat ga4-top-lots.md
+          } > comment.md
+          gh issue comment "$NUM" --body-file comment.md
