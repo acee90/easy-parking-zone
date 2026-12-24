@@ -21,7 +21,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-1869470080',
     name: '성수역3번출구앞 노상공영주차장',
     checkedAt: '2026-12-09',
-    contentUpdatedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-23',
     source: {
       label: '성동구도시관리공단 노상주차장 현황',
       url: 'https://parking.happysd.or.kr/Public/PresentTab1',
@@ -41,7 +41,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-1512554530',
     name: '롯데백화점 동탄점 주차장',
     checkedAt: '2026-12-09',
-    contentUpdatedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-23',
     source: {
       label: '롯데백화점 동탄점 주차 안내',
       url: 'https://www.lotteshopping.com/store/main?cstrCd=0399',
@@ -64,7 +64,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-615967192',
     name: '신세계백화점 강남점 주차장',
     checkedAt: '2026-12-09',
-    contentUpdatedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-23',
     source: {
       label: '신세계백화점 강남점 주차 안내',
       url: 'https://www.shinsegae.com/store/main.do?storeCd=SC00002',
@@ -84,7 +84,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-1716643525',
     name: '대전역 선상주차장',
     checkedAt: '2026-12-09',
-    contentUpdatedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-23',
     source: {
       label: '코레일네트웍스 대전역 선상주차장 안내',
       url: 'https://www.knpark.com/m/parkInfoDetail.do?pluNo=180443',
@@ -116,7 +116,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-17938383',
     name: '경복궁 지하주차장1',
     checkedAt: '2026-12-09',
-    contentUpdatedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-23',
     source: {
       label: '국가유산청 궁능유적본부 경복궁 주차 안내',
       url: 'https://royal.khs.go.kr/ROYAL/contents/R707000000.do?schGroupCode=gbg',
@@ -137,7 +137,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-1935812519',
     name: '스타필드시티 위례 주차장',
     checkedAt: '2026-09-18',
-    contentUpdatedAt: '2026-09-30',
+    contentUpdatedAt: '2026-12-23',
     source: {
       label: '스타필드 시티 위례 공식 주차 안내',
       url: 'https://www.starfield.co.kr/wirye/about/parkingInfo.do',
@@ -163,7 +163,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-732776068',
     name: '스타필드 하남 주차장',
     checkedAt: '2026-09-18',
-    contentUpdatedAt: '2026-09-30',
+    contentUpdatedAt: '2026-12-23',
     source: {
       label: '스타필드 하남 공식 주차 안내',
       url: 'https://www.starfield.co.kr/hanam/about/parkingInfo.do',
@@ -189,7 +189,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-644595051',
     name: '스타필드 수원 주차장',
     checkedAt: '2026-12-09',
-    contentUpdatedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-23',
     source: {
       label: '스타필드 수원 공식 주차 안내',
       url: 'https://www.starfield.co.kr/suwon/about/parkingInfo.do',
@@ -222,7 +222,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-27593534',
     name: '현대백화점 판교점 주차장',
     checkedAt: '2026-12-09',
-    contentUpdatedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-23',
     source: {
       label: '현대백화점 판교점 공식 위치·주차 안내',
       url: 'https://www.ehyundai.com/newPortal/DP/WC/WC000000_V.do?branchCd=B00148000',
@@ -249,7 +249,7 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
     id: 'KA-2056009871',
     name: 'IFC몰 주차장',
     checkedAt: '2026-12-09',
-    contentUpdatedAt: '2026-12-09',
+    contentUpdatedAt: '2026-12-23',
     source: { label: 'IFC MALL 공식 주차 안내', url: 'https://m.ifcmallseoul.com/kr/visit/park' },
     summary:
       '30분 이내 회차만 무료. 초과하면 최초 30분 3,000원도 부과되며 추가 10분당 1,000원입니다.',
