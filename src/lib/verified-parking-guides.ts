@@ -277,6 +277,57 @@ export const VERIFIED_PARKING_GUIDES: VerifiedParkingGuide[] = [
       },
     ],
   },
+  {
+    id: 'KA-17951268',
+    name: '평화의공원 주차장',
+    checkedAt: '2026-12-23',
+    contentUpdatedAt: '2026-12-24',
+    source: {
+      label: '서울시 서울의 공원 월드컵공원 주차 안내',
+      url: 'https://parks.seoul.go.kr/park/detailView.do?key=2604070019&pIdx=6',
+    },
+    summary:
+      '평화의공원 주차장은 승용차 기준 5분당 150원이며 주말과 공휴일도 같습니다. 축구 경기나 행사 때는 4시간에 5,000원입니다.',
+    pricing: { isFree: false, baseTime: 5, baseFee: 150, extraTime: 5, extraFee: 150 },
+    estimateBasis: '경기·행사가 없는 날 유료 운영시간 안에 승용차를 주차하는 경우',
+    decisions: [
+      {
+        title: '무료 개방은 밤에만',
+        text: '유료 운영은 09시에 시작하고, 운영이 끝난 뒤에는 무료로 개방합니다. 공식 안내에 종료 시각이 24시와 22시로 함께 적혀 있으니 밤에 간다면 현장 안내를 확인하세요.',
+      },
+      {
+        title: '경기·행사가 있는 날',
+        text: '승용차는 4시간에 5,000원을 받습니다. 서울월드컵경기장 일정을 먼저 확인하세요.',
+      },
+      {
+        title: '감면 대상',
+        text: '경차와 저공해차는 50%, 장애인과 국가유공자는 80%, 다자녀 가정은 30~50% 감면됩니다.',
+      },
+    ],
+  },
+  {
+    id: 'NV-1269999605_372655455',
+    name: 'AK플라자 수원 주차장',
+    checkedAt: '2026-12-24',
+    contentUpdatedAt: '2026-12-24',
+    source: {
+      label: 'AK플라자 수원점 공식 주차 안내',
+      url: 'https://m.akplaza.com/store/introduce?store=02',
+    },
+    summary:
+      '처음 30분은 무료이고 이후 10분당 500원입니다. 백화점과 쇼핑몰의 요금이 같고, 구매 금액에 따라 최대 4시간까지 무료입니다.',
+    pricing: { isFree: false, baseTime: 30, baseFee: 0, extraTime: 10, extraFee: 500 },
+    decisions: [
+      {
+        title: '구매 금액별 무료 주차',
+        text: '1만원 이상은 1시간, 3만원은 2시간, 5만원은 3시간, 10만원은 4시간입니다. 전문식당가와 임대매장은 이용한 매장에서 사전 정산하고 출차하세요.',
+      },
+      {
+        title: '영화도 함께 볼 때',
+        text: '메가박스 관람은 1편 3시간, 2편 6시간 무료입니다. 2편은 6층 매표소에서 티켓 2매를 확인받아야 합니다. 구매 할인, 앱 무료주차 쿠폰과 함께 쓸 수 있습니다.',
+      },
+    ],
+  },
 ]
 
 export function getVerifiedParkingGuide(id: string) {

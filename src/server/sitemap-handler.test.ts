@@ -32,7 +32,7 @@ describe('단일 주차장 사이트맵', () => {
     }
   })
 
-  it('홈과 탐색 목록, 지역 허브, 가이드, 목적지, 안내 상세 21곳을 중복 없이 발행한다', async () => {
+  it('홈과 탐색 목록, 지역 허브, 가이드, 목적지, 안내 상세 23곳을 중복 없이 발행한다', async () => {
     const db = fakeDb([
       { slug: '강남역', updated_at: '2026-12-01 03:00:00' },
       { slug: '성수역', updated_at: null },
@@ -69,7 +69,7 @@ describe('단일 주차장 사이트맵', () => {
       const { pathname } = new URL(url)
       return pathname.startsWith('/wiki/') && parseIdFromSlug(decodeURIComponent(pathname.slice(6)))
     })
-    expect(lots).toHaveLength(21)
+    expect(lots).toHaveLength(23)
     expect(details).toHaveLength(lots.length)
     expect(details.some((url) => url.includes('KA-2056009871'))).toBe(true)
     const html =
