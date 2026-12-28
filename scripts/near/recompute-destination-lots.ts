@@ -171,5 +171,6 @@ for (let i = 0; i < upserts.length; i += ROWS_PER_INSERT) {
     `INSERT INTO destination_lots (destination_id, parking_lot_id, distance_m, walk_minutes, rank) VALUES\n${upserts.slice(i, i + ROWS_PER_INSERT).join(',\n')}\nON CONFLICT (destination_id, parking_lot_id) DO UPDATE SET distance_m=excluded.distance_m, walk_minutes=excluded.walk_minutes, rank=excluded.rank;`,
   )
 }
-writeFileSync(out, `${[...deletes, ...inserts, ...counts].join('\n')}\n`)
+// 목적지 개수와 지역별 목록을 담은 공용 캐시도 함께 비운다
+writeFileSync(out, `${[...deletes, ...inserts, ...counts, 'DELETE FROM page_cache;'].join('\n')}\n`)
 console.log(`SQL: ${out}\n적용: npx wrangler d1 execute parking-db --remote --file=${out}`)

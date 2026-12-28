@@ -12,7 +12,7 @@ import { z } from 'zod'
 import { getDb } from '@/db'
 import { getRegionByLabel } from '@/lib/parking-regions'
 import { makeParkingSlug } from '@/lib/slug'
-import { cachedJson } from '@/server/cache-json'
+import { sharedJson } from '@/server/cache-json'
 import { INDEXABLE_LOT_SQL } from '@/server/indexable-lot'
 
 const allLotsSearchSchema = z.object({
@@ -46,8 +46,8 @@ const fetchAllLots = createServerFn({ method: 'GET' })
     const offset = (page - 1) * PAGE_SIZE
 
     // 사이트맵에 선별한 곳 외에도 이용자가 기존 목록을 계속 탐색할 수 있게 한다.
-    // 전체를 훑고 정렬하므로 모든 페이지가 같은 결과를 한 시간 동안 공유한다.
-    const ids = await cachedJson('wiki-all-ids-v1', 3600, async () => {
+    // 전체를 훑고 정렬하므로 모든 페이지와 지점이 같은 결과를 하루 동안 공유한다.
+    const ids = await sharedJson('wiki-all-ids-v1', 86400, async () => {
       const rows = await db.all<{ id: string }>(sql`
         SELECT p.id FROM parking_lots p
         LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id

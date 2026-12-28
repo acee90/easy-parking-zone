@@ -9,7 +9,7 @@ import { getDb } from '@/db'
 import { getRegionByLabel, type ParkingRegion } from '@/lib/parking-regions'
 import { POPULAR_DESTINATIONS } from '@/lib/popular-destinations'
 import { SITE_SEO_NAME } from '@/lib/site'
-import { cachedJson } from '@/server/cache-json'
+import { sharedJson } from '@/server/cache-json'
 import { loadCuratedLotLinks } from '@/server/curated-lots'
 import { fetchDestinationIndex } from '@/server/destinations'
 import { curateLots } from '@/server/lot-name-quality'
@@ -58,8 +58,8 @@ const fetchRegionHub = createServerFn({ method: 'GET' })
   .handler(async ({ data: regionLabel }) => {
     const region = getRegionByLabel(regionLabel)
     if (!region) throw notFound()
-    // 캐시 없이 TTFB 중앙 1.46s 였다 (09-14, 17개). 순위·집계는 크론 주기로만 바뀐다
-    return cachedJson(`region-hub-v6/${encodeURIComponent(region.label)}`, 3600, () =>
+    // 캐시 없이 TTFB 중앙 1.46s 였다 (09-14, 17개). 순위·집계는 하루 한 번만 다시 계산한다
+    return sharedJson(`region-hub-v6/${encodeURIComponent(region.label)}`, 86400, () =>
       loadRegionHub(region),
     )
   })
@@ -110,7 +110,7 @@ async function loadRegionHub(region: ParkingRegion) {
   )
 
   // 색인 실험 처치 그룹만 집계를 보여준다 (docs/exec-plans/region-hub-indexing-2026-09-14.md).
-  // 지역 전체를 읽는다 — 캐시로 지역당 1시간 1회
+  // 지역 전체를 읽는다 — 공용 캐시로 지역당 하루 1회
   const enrichedQuery = ENRICHED_REGIONS.has(region.label)
     ? (db.all(
         sql.raw(

@@ -25,7 +25,7 @@ import type {
   DestinationSummary,
   ParkingLot,
 } from '@/types/parking'
-import { cachedJson } from './cache-json'
+import { cachedJson, sharedJson } from './cache-json'
 import { loadCuratedLotLinks } from './curated-lots'
 import { loadDestinationLots } from './destination-lots'
 import {
@@ -175,7 +175,7 @@ export const searchDestinations = createServerFn({ method: 'GET' })
  */
 export const fetchDestinationIndex = createServerFn({ method: 'GET' }).handler(
   async (): Promise<DestinationSummary[]> => {
-    return cachedJson('destination-directory-v2', 86400, async () => {
+    return sharedJson('destination-directory-v2', 86400, async () => {
       const db = getDb()
       const rows = await db.all(
         sql`SELECT d.id, d.name, d.slug, d.category, d.address, d.lot_count, d.free_count,

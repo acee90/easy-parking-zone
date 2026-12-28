@@ -9,7 +9,7 @@ import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
 import { getDb } from '@/db'
 import { PARKING_REGIONS } from '@/lib/parking-regions'
 import { SITE_SEO_NAME } from '@/lib/site'
-import { cachedJson } from '@/server/cache-json'
+import { cachedJson, sharedJson } from '@/server/cache-json'
 import { curateLots } from '@/server/lot-name-quality'
 import { fetchSiteStats } from '@/server/parking'
 import { CONFIRMED_FREE_SQL } from '@/server/parking-price-sql'
@@ -46,7 +46,7 @@ function toLots(rows: unknown[]): WikiParkingLot[] {
   }))
 }
 
-async function loadWikiHome() {
+async function loadWikiRankings() {
   const db = getDb()
 
   // 랭킹은 이름 품질 게이트(curateLots)로 걸러낸 뒤 12개를 쓴다 — 걸러질 몫까지 넉넉히 뽑는다 (D-4)
@@ -96,8 +96,42 @@ async function loadWikiHome() {
     ),
   )
 
-  // 최근 리뷰 달린 주차장 (사용자 리뷰 최신순)
-  const recentlyReviewedQuery = db.all(
+  // 지역별 주차장 수 — prefixes는 PARKING_REGIONS 상수라 sql.raw 안전.
+  const regionCaseSql = PARKING_REGIONS.flatMap((region) =>
+    region.prefixes.map((prefix) => `WHEN p.address LIKE '${prefix}%' THEN '${region.label}'`),
+  ).join(' ')
+  const regionCountQuery = db.all(
+    sql.raw(
+      `SELECT CASE ${regionCaseSql} END AS label, COUNT(*) AS cnt
+      FROM parking_lots p
+      GROUP BY label`,
+    ),
+  ) as Promise<Array<{ label: string | null; cnt: number }>>
+
+  const [spaciousRows, easyRows, freeRows, regionCountRows] = await Promise.all([
+    spaciousQuery,
+    easyQuery,
+    freeQuery,
+    regionCountQuery,
+  ])
+
+  const countByLabel = new Map(regionCountRows.map((row) => [row.label, Number(row.cnt)]))
+  const regions: RegionCount[] = PARKING_REGIONS.map((region) => ({
+    label: region.label,
+    count: countByLabel.get(region.label) ?? 0,
+  })).filter((region) => region.count > 0)
+
+  return {
+    spacious: curateLots(toLots(spaciousRows), 12),
+    easy: curateLots(toLots(easyRows), 12),
+    free: curateLots(toLots(freeRows), 12),
+    regions,
+  }
+}
+
+/** 최근 리뷰 달린 주차장 (사용자 리뷰 최신순). 리뷰 수만큼만 읽으므로 순위와 따로 한 시간마다 고친다 */
+async function loadRecentlyReviewed() {
+  const rows = await getDb().all(
     sql.raw(
       `${LOT_SELECT}
       FROM parking_lots p
@@ -112,49 +146,18 @@ async function loadWikiHome() {
       LIMIT 12`,
     ),
   )
-
-  // 지역별 주차장 수 — prefixes는 PARKING_REGIONS 상수라 sql.raw 안전.
-  const regionCaseSql = PARKING_REGIONS.flatMap((region) =>
-    region.prefixes.map((prefix) => `WHEN p.address LIKE '${prefix}%' THEN '${region.label}'`),
-  ).join(' ')
-  const regionCountQuery = db.all(
-    sql.raw(
-      `SELECT CASE ${regionCaseSql} END AS label, COUNT(*) AS cnt
-      FROM parking_lots p
-      GROUP BY label`,
-    ),
-  ) as Promise<Array<{ label: string | null; cnt: number }>>
-
-  const [spaciousRows, easyRows, freeRows, recentlyReviewedRows, regionCountRows, siteStats] =
-    await Promise.all([
-      spaciousQuery,
-      easyQuery,
-      freeQuery,
-      recentlyReviewedQuery,
-      regionCountQuery,
-      fetchSiteStats(),
-    ])
-
-  const countByLabel = new Map(regionCountRows.map((row) => [row.label, Number(row.cnt)]))
-  const regions: RegionCount[] = PARKING_REGIONS.map((region) => ({
-    label: region.label,
-    count: countByLabel.get(region.label) ?? 0,
-  })).filter((region) => region.count > 0)
-
-  return {
-    spacious: curateLots(toLots(spaciousRows), 12),
-    easy: curateLots(toLots(easyRows), 12),
-    free: curateLots(toLots(freeRows), 12),
-    recentlyReviewed: toLots(recentlyReviewedRows),
-    regions,
-    siteStats,
-  }
+  return toLots(rows)
 }
 
-// 조회 1회에 섹션 쿼리만 약 25만 행을 읽고 TTFB 1.7~2.3s 였다 (09-11). 순위는 크론 주기로만 바뀐다
-const fetchWikiHome = createServerFn({ method: 'GET' }).handler(() =>
-  cachedJson('wiki-home-v4', 3600, loadWikiHome),
-)
+// 순위 조회 1회에 약 22만 행을 읽는다 (12-28). 하루에 한 번만 계산해 모든 지점이 함께 쓴다
+const fetchWikiHome = createServerFn({ method: 'GET' }).handler(async () => {
+  const [rankings, recentlyReviewed, siteStats] = await Promise.all([
+    sharedJson('wiki-rankings-v1', 86400, loadWikiRankings),
+    cachedJson('wiki-recently-reviewed-v1', 3600, loadRecentlyReviewed),
+    fetchSiteStats(),
+  ])
+  return { ...rankings, recentlyReviewed, siteStats }
+})
 
 export const Route = createFileRoute('/wiki/')({
   loader: () => fetchWikiHome(),
