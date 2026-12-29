@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ParkingVisitLinks } from '@/components/wiki/ParkingVisitLinks'
 import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
 import { EDITORIAL_GUIDES, GUIDE_INDEX_LASTMOD, guidePath } from '@/lib/editorial-guides'
@@ -10,12 +10,22 @@ import { parseIdFromSlug } from '@/lib/slug'
 import { VERIFIED_PARKING_GUIDES } from '@/lib/verified-parking-guides'
 import { handleSitemap } from './sitemap-handler'
 
+vi.mock('./cache-json', () => ({
+  sharedJson: (_key: string, _ttl: number, load: () => Promise<unknown>) => load(),
+}))
+
 const site = 'https://easy-parking.xyz'
 
-function fakeDb(result: { slug: string; updated_at: string | null }[] | Error) {
+type LotRow = { id: string; name: string; updated_at: string | null }
+
+function fakeDb(
+  destinations: { slug: string; updated_at: string | null }[] | Error,
+  lots: LotRow[] | Error = [],
+) {
   return {
-    prepare: () => ({
+    prepare: (query: string) => ({
       all: async () => {
+        const result = query.includes('FROM destinations') ? destinations : lots
         if (result instanceof Error) throw result
         return { results: result }
       },
@@ -79,6 +89,32 @@ describe('단일 주차장 사이트맵', () => {
     expect(details.sort()).toEqual(
       [...links].map((link) => site + link.getAttribute('href')).sort(),
     )
+  })
+
+  it('색인을 허용한 상세를 안내 상세와 중복 없이 싣는다', async () => {
+    const guide = VERIFIED_PARKING_GUIDES[0]
+    const db = fakeDb(
+      [],
+      [
+        { id: guide.id, name: guide.name, updated_at: '2026-09-04' },
+        { id: 'KA-20587392', name: '창경궁 주차장', updated_at: '2026-09-04' },
+        { id: 'KA-1', name: 'A&amp;B 주차장', updated_at: null },
+      ],
+    )
+    const body = await (await handleSitemap('/sitemap-pages.xml', 'GET', db)).text()
+    expect(body).toContain(
+      `<loc>${site}${encodeURI('/wiki/창경궁-주차장-KA-20587392')}</loc><lastmod>2026-09-04</lastmod>`,
+    )
+    expect(body).toContain(`<loc>${site}${encodeURI('/wiki/AB-주차장-KA-1')}</loc>`)
+    expect(body.split(`-${guide.id}</loc>`)).toHaveLength(2)
+  })
+
+  it('상세 조회가 실패해도 나머지 주소로 응답한다', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const db = fakeDb([{ slug: '강남역', updated_at: null }], new Error('D1 down'))
+    const response = await handleSitemap('/sitemap.xml', 'GET', db)
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain('/near/')
   })
 
   it('목적지 조회가 실패해도 나머지 주소로 응답한다', async () => {
