@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ParkingLot } from '@/types/parking'
 import { PARKING_VISIT_CHECKS } from './parking-visit-checks'
+import { SEARCH_TRAFFIC_LOTS } from './search-traffic-lots'
 import { getParkingDetailSeoSignalCount, shouldIndexParkingDetail } from './seo-indexing'
 import { VERIFIED_PARKING_GUIDES } from './verified-parking-guides'
 
@@ -54,6 +55,12 @@ describe('shouldIndexParkingDetail', () => {
     expect(
       shouldIndexParkingDetail(makeLot({ id: PARKING_VISIT_CHECKS[0].id }), { reviews: 0 }),
     ).toBe(true)
+  })
+
+  it('검색 유입이 확인된 주차장은 리뷰·요약·안내가 없어도 색인 허용', () => {
+    for (const { id } of SEARCH_TRAFFIC_LOTS) {
+      expect(shouldIndexParkingDetail(makeLot({ id }), { reviews: 0 })).toBe(true)
+    }
   })
 
   it('리뷰·요약·안내 없이 공공데이터 구조화 정보만 3개 이상인 상세는 noindex', () => {

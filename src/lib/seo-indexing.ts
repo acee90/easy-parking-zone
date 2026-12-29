@@ -1,4 +1,5 @@
 import { getParkingVisitCheck } from '@/lib/parking-visit-checks'
+import { hasConfirmedSearchTraffic } from '@/lib/search-traffic-lots'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
 
@@ -89,6 +90,7 @@ export function shouldIndexParkingDetail(lot: ParkingLot, tabCounts: ParkingTabC
   if (
     getVerifiedParkingGuide(lot.id) ||
     getParkingVisitCheck(lot.id) ||
+    hasConfirmedSearchTraffic(lot.id) ||
     hasParkingDetailEditorialContent(lot)
   ) {
     return true
