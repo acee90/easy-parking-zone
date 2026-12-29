@@ -1,4 +1,5 @@
 import { POPULAR_DESTINATIONS } from '@/lib/popular-destinations'
+import { SEARCH_TRAFFIC_LOTS } from '@/lib/search-traffic-lots'
 import { MIN_DETAIL_SIGNALS, MIN_EDITORIAL_LENGTH } from '@/lib/seo-indexing'
 import { VERIFIED_PARKING_GUIDES } from '@/lib/verified-parking-guides'
 
@@ -66,5 +67,21 @@ export const INDEXABLE_LOT_SQL = `(
   p.id IN (${guideIds})
   OR ${editorial.map(hasEditorial).join(' OR ')}
   OR (${structuralCohort} AND (${signals}) >= ${MIN_DETAIL_SIGNALS})
+  OR EXISTS (SELECT 1 FROM user_reviews r WHERE r.parking_lot_id = p.id AND r.is_seed = 0)
+)`
+
+// 제보가 반영된 값은 확인 상태에 따라 상세의 판정이 달라지므로, 제보가 없는 원본 값만 센다.
+const completeBasicInfo = `(
+  CAST(p.base_fee AS REAL) > 0 AND (${hours}) AND p.total_spaces > 0 AND ${hasText('p.phone')}
+  AND p.id NOT IN (
+    SELECT parking_lot_id FROM lot_field_edits WHERE status IN ('applied', 'verified')
+  )
+)`
+
+/** 사이트맵에 싣는 상세. `shouldIndexParkingDetail`이 색인을 허용하는 곳만 포함해야 한다. */
+export const SITEMAP_LOT_SQL = `(
+  ${editorial.map(hasEditorial).join(' OR ')}
+  OR ${completeBasicInfo}
+  OR p.id IN (${SEARCH_TRAFFIC_LOTS.map(({ id }) => `'${id}'`).join(', ')})
   OR EXISTS (SELECT 1 FROM user_reviews r WHERE r.parking_lot_id = p.id AND r.is_seed = 0)
 )`

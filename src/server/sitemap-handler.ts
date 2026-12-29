@@ -3,6 +3,8 @@ import { PARKING_REGIONS } from '@/lib/parking-regions'
 import { PARKING_VISIT_CHECKS } from '@/lib/parking-visit-checks'
 import { parkingPath } from '@/lib/slug'
 import { VERIFIED_PARKING_GUIDES } from '@/lib/verified-parking-guides'
+import { sharedJson } from './cache-json'
+import { SITEMAP_LOT_SQL } from './indexable-lot'
 
 const SITE = 'https://easy-parking.xyz'
 // Search Console에서 /sitemap.xml이 대기(isPending) 상태로 묶여 /sitemap-pages.xml을 기본 사이트맵으로
@@ -62,6 +64,33 @@ async function destinationEntries(db: D1Database | undefined): Promise<Entry[]> 
   }
 }
 
+// 색인을 허용한 나머지 상세. 전체 주차장을 훑으므로 결과를 모든 지점이 하루 동안 공유한다.
+async function indexableLotEntries(db: D1Database | undefined): Promise<Entry[]> {
+  if (!db) return []
+  try {
+    const rows = await sharedJson('sitemap-lots-v1', 86400, async () => {
+      const { results } = await db
+        .prepare(
+          `SELECT p.id, p.name, substr(p.updated_at, 1, 10) AS updated_at
+           FROM parking_lots p LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
+           WHERE ${SITEMAP_LOT_SQL} ORDER BY p.id`,
+        )
+        .all<{ id: string; name: string; updated_at: string | null }>()
+      return results
+    })
+    const listed = new Set([...VERIFIED_PARKING_GUIDES, ...PARKING_VISIT_CHECKS].map((l) => l.id))
+    return rows
+      .filter(({ id }) => !listed.has(id))
+      .map(({ id, name, updated_at }) => ({
+        path: parkingPath({ id, name: name.replaceAll('&amp;', '&') }),
+        lastmod: date(updated_at),
+      }))
+  } catch (error) {
+    console.error('[sitemap] lot query failed', error)
+    return []
+  }
+}
+
 export async function handleSitemap(
   pathname: string,
   method: string,
@@ -69,7 +98,11 @@ export async function handleSitemap(
 ): Promise<Response> {
   if (LEGACY.test(pathname)) return Response.redirect(`${SITE}/sitemap-pages.xml`, 301)
   if (!SERVED.has(pathname)) return new Response(null, { status: 404 })
-  const xml = toXml([...hubs, ...guides, ...(await destinationEntries(db)), ...lots])
+  const [destinations, indexableLots] = await Promise.all([
+    destinationEntries(db),
+    indexableLotEntries(db),
+  ])
+  const xml = toXml([...hubs, ...guides, ...destinations, ...lots, ...indexableLots])
   return new Response(method === 'HEAD' ? null : xml, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',

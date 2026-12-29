@@ -84,6 +84,28 @@ describe('shouldIndexParkingDetail', () => {
     expect(shouldIndexParkingDetail(lot, { reviews: 0 })).toBe(false)
   })
 
+  it('요금·운영시간·면수·전화번호를 모두 알면 색인 허용, 하나라도 모르면 noindex', () => {
+    const complete = makeLot({
+      totalSpaces: 120,
+      phone: '02-000-0000',
+      operatingHours: {
+        weekday: { start: '09:00', end: '18:00' },
+        saturday: { start: '00:00', end: '00:00' },
+        holiday: { start: '00:00', end: '00:00' },
+      },
+      pricing: { isFree: false, baseTime: 30, baseFee: 1000, extraTime: 10, extraFee: 500 },
+    })
+    expect(shouldIndexParkingDetail(complete, { reviews: 0 })).toBe(true)
+    for (const missing of [
+      { phone: undefined },
+      { totalSpaces: 0 },
+      { pricing: makeLot().pricing },
+      { operatingHours: makeLot().operatingHours },
+    ]) {
+      expect(shouldIndexParkingDetail({ ...complete, ...missing }, { reviews: 0 })).toBe(false)
+    }
+  })
+
   it('이름/주소/좌표뿐인 thin 상세는 noindex 유지', () => {
     expect(shouldIndexParkingDetail(makeLot(), { reviews: 0 })).toBe(false)
   })

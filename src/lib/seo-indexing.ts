@@ -83,6 +83,19 @@ export function hasParkingDetailEditorialContent(lot: ParkingLot) {
   )
 }
 
+/**
+ * 요금·운영시간·면수·전화번호를 모두 아는 곳.
+ * 조건을 바꾸면 사이트맵 후보(`SITEMAP_LOT_SQL`)도 같이 바꾼다.
+ */
+export function hasCompleteBasicInfo(lot: ParkingLot) {
+  return (
+    lot.pricing.baseFee > 0 &&
+    hasKnownOperatingHours(lot) &&
+    lot.totalSpaces > 0 &&
+    hasText(lot.phone)
+  )
+}
+
 export function shouldIndexParkingDetail(lot: ParkingLot, tabCounts: ParkingTabCounts | undefined) {
   const reviewCount = tabCounts?.reviews ?? 0
 
@@ -91,7 +104,8 @@ export function shouldIndexParkingDetail(lot: ParkingLot, tabCounts: ParkingTabC
     getVerifiedParkingGuide(lot.id) ||
     getParkingVisitCheck(lot.id) ||
     hasConfirmedSearchTraffic(lot.id) ||
-    hasParkingDetailEditorialContent(lot)
+    hasParkingDetailEditorialContent(lot) ||
+    hasCompleteBasicInfo(lot)
   ) {
     return true
   }
