@@ -3,7 +3,6 @@ import { useEffect } from 'react'
 import { Toaster } from 'sonner'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
-import { RevisitPrompt } from '@/components/RevisitPrompt'
 import { SITE_ALTERNATE_NAMES, SITE_SEO_NAME, SITE_URL } from '@/lib/site'
 import { fetchSiteStats } from '@/server/parking'
 
@@ -154,8 +153,6 @@ function RootComponent() {
       <Header active={active} showSearch={!hasOwnSearch} siteStats={siteStats} />
       <Outlet />
       {!isAdmin && <Footer />}
-      {/* 지난번 길찾기로 떠난 주차장이 있으면 한 번 별점을 묻는다 (A-6) */}
-      {!isAdmin && <RevisitPrompt />}
     </>
   )
 }

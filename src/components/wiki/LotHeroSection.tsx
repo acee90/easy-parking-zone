@@ -250,7 +250,6 @@ export function LotHeroSection({
           lat={lot.lat}
           lng={lot.lng}
           name={lot.name}
-          lotId={lot.id}
           wrapperClassName="min-w-0 flex-1"
           buttonClassName="h-12 w-full text-[17px] font-bold"
         />
