@@ -7,7 +7,9 @@ interface StarRatingInputProps {
   size?: 'sm' | 'md' | 'lg' | 'xl'
 }
 
-/** 0.5점 단위 입력. 별 하나가 통째로 누르는 자리이고, 같은 별을 다시 누르면 반 점이 된다 */
+const SCORES = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]
+
+/** 0.5점 단위 입력. 별의 왼쪽 절반은 반 점, 오른쪽 절반은 한 점이다 */
 export function StarRatingInput({ value, onChange, size = 'lg' }: StarRatingInputProps) {
   const [hover, setHover] = useState<number | null>(null)
   const display = hover ?? value
@@ -43,7 +45,7 @@ export function StarRatingInput({ value, onChange, size = 'lg' }: StarRatingInpu
     >
       <StarDisplay score={display} size={size} />
       <div className="absolute inset-0 flex">
-        {[1, 2, 3, 4, 5].map((n) => (
+        {SCORES.map((n) => (
           <button
             key={n}
             type="button"
@@ -52,8 +54,7 @@ export function StarRatingInput({ value, onChange, size = 'lg' }: StarRatingInpu
             onMouseEnter={() => setHover(n)}
             onClick={() => {
               setHover(null)
-              // 같은 별을 한 번 더 누르면 반 점을 뺀다
-              onChange(value === n ? n - 0.5 : n)
+              onChange(n)
             }}
             className="flex-1 cursor-pointer"
           />

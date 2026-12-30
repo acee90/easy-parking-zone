@@ -18,9 +18,8 @@ describe('QuickRating', () => {
     render(<QuickRating parkingLotId="KA-1" event="inline_rating_submitted" />)
     expect(screen.queryByRole('button', { name: /점 등록$/ })).toBeNull()
 
-    // 같은 별을 두 번 누르면 반 점이 된다
-    fireEvent.click(screen.getByRole('button', { name: '4점' }))
-    fireEvent.click(screen.getByRole('button', { name: '4점' }))
+    // 별 왼쪽 절반을 한 번 누르면 바로 반 점이 된다
+    fireEvent.click(screen.getByRole('button', { name: '3.5점' }))
 
     expect(screen.getByRole('button', { name: '3.5점 등록' })).toBeTruthy()
     expect(createReview).not.toHaveBeenCalled()
