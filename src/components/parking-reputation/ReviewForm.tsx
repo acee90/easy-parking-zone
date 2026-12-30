@@ -78,8 +78,8 @@ export function ReviewForm({
           </p>
           <p className="mt-1 text-[14px] text-ink-2">
             {hasScore
-              ? `${overallScore}점 · ${MICROCOPY[overallScore]}${Number.isInteger(overallScore) ? ' (한 번 더 누르면 반 점 낮게)' : ''}`
-              : '다음 사람을 위해 별점을 남겨주세요'}
+              ? `${overallScore}점 · ${MICROCOPY[overallScore]}`
+              : '별 왼쪽을 누르면 반 점도 줄 수 있어요'}
           </p>
         </div>
         <StarRatingInput value={overallScore} onChange={setOverallScore} size="xl" />

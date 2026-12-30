@@ -57,7 +57,8 @@ export function QuickRating({
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {prompt && <span className="shrink-0 text-xs text-muted-foreground">{prompt}</span>}
-      <StarRatingInput value={score} onChange={setScore} size="sm" />
+      {/* 별 반쪽이 누르는 자리라 sm 으로는 손가락으로 고르기 어렵다 */}
+      <StarRatingInput value={score} onChange={setScore} size="lg" />
       {score >= 0.5 && (
         <button
           type="button"
