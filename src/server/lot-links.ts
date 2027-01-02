@@ -1,0 +1,36 @@
+import { sql } from 'drizzle-orm'
+import type { LotLink } from '@/components/wiki/LotLinkList'
+import { getDb } from '@/db'
+import { formatLotPricing } from '@/lib/free-parking'
+import { type ParkingLotRow, rowToParkingLot } from './transforms'
+
+/** id로 주차장을 읽는다. 기본키 조회라 읽는 행은 id 수만큼이다. */
+export async function fetchLotRows(ids: readonly string[]): Promise<ParkingLotRow[]> {
+  if (ids.length === 0) return []
+  return getDb().all<ParkingLotRow>(sql`
+    SELECT p.*, s.final_score AS avg_score, COALESCE(s.review_count, 0) AS review_count,
+      s.reliability
+    FROM json_each(${JSON.stringify(ids)}) AS wanted
+    JOIN parking_lots p ON p.id = wanted.value
+    LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
+    ORDER BY p.total_spaces DESC, p.id`)
+}
+
+export function toLotLinks(rows: readonly ParkingLotRow[]): LotLink[] {
+  return rows.map((row) => {
+    const lot = rowToParkingLot(row)
+    const pricing = formatLotPricing(lot)
+    return {
+      id: lot.id,
+      name: lot.name,
+      address: lot.address,
+      facts: [
+        lot.type,
+        lot.totalSpaces > 0 && `${lot.totalSpaces.toLocaleString()}면`,
+        !pricing.isUnknown && pricing.primary,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    }
+  })
+}

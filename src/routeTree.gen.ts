@@ -36,6 +36,7 @@ import { Route as WikiSlugMediaRouteImport } from './routes/wiki/$slug.media'
 import { Route as WikiSlugBlogRouteImport } from './routes/wiki/$slug.blog'
 import { Route as EventHalfpriceTravelSlugRouteImport } from './routes/event/halfprice-travel/$slug'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as WikiRegionRegionDistrictRouteImport } from './routes/wiki/region.$region_.$district'
 
 const TestDesignsRoute = TestDesignsRouteImport.update({
   id: '/test-designs',
@@ -174,6 +175,12 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WikiRegionRegionDistrictRoute =
+  WikiRegionRegionDistrictRouteImport.update({
+    id: '/wiki/region/$region_/$district',
+    path: '/wiki/region/$region/$district',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -203,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/wiki/region/$region': typeof WikiRegionRegionRoute
   '/event/halfprice-travel/': typeof EventHalfpriceTravelIndexRoute
   '/wiki/$slug/': typeof WikiSlugIndexRoute
+  '/wiki/region/$region/$district': typeof WikiRegionRegionDistrictRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -230,6 +238,7 @@ export interface FileRoutesByTo {
   '/wiki/region/$region': typeof WikiRegionRegionRoute
   '/event/halfprice-travel': typeof EventHalfpriceTravelIndexRoute
   '/wiki/$slug': typeof WikiSlugIndexRoute
+  '/wiki/region/$region/$district': typeof WikiRegionRegionDistrictRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -260,6 +269,7 @@ export interface FileRoutesById {
   '/wiki/region/$region': typeof WikiRegionRegionRoute
   '/event/halfprice-travel/': typeof EventHalfpriceTravelIndexRoute
   '/wiki/$slug/': typeof WikiSlugIndexRoute
+  '/wiki/region/$region_/$district': typeof WikiRegionRegionDistrictRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -291,6 +301,7 @@ export interface FileRouteTypes {
     | '/wiki/region/$region'
     | '/event/halfprice-travel/'
     | '/wiki/$slug/'
+    | '/wiki/region/$region/$district'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -318,6 +329,7 @@ export interface FileRouteTypes {
     | '/wiki/region/$region'
     | '/event/halfprice-travel'
     | '/wiki/$slug'
+    | '/wiki/region/$region/$district'
   id:
     | '__root__'
     | '/'
@@ -347,6 +359,7 @@ export interface FileRouteTypes {
     | '/wiki/region/$region'
     | '/event/halfprice-travel/'
     | '/wiki/$slug/'
+    | '/wiki/region/$region_/$district'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -368,6 +381,7 @@ export interface RootRouteChildren {
   EventHalfpriceTravelSlugRoute: typeof EventHalfpriceTravelSlugRoute
   WikiRegionRegionRoute: typeof WikiRegionRegionRoute
   EventHalfpriceTravelIndexRoute: typeof EventHalfpriceTravelIndexRoute
+  WikiRegionRegionDistrictRoute: typeof WikiRegionRegionDistrictRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -561,6 +575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/wiki/region/$region_/$district': {
+      id: '/wiki/region/$region_/$district'
+      path: '/wiki/region/$region/$district'
+      fullPath: '/wiki/region/$region/$district'
+      preLoaderRoute: typeof WikiRegionRegionDistrictRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -619,6 +640,7 @@ const rootRouteChildren: RootRouteChildren = {
   EventHalfpriceTravelSlugRoute: EventHalfpriceTravelSlugRoute,
   WikiRegionRegionRoute: WikiRegionRegionRoute,
   EventHalfpriceTravelIndexRoute: EventHalfpriceTravelIndexRoute,
+  WikiRegionRegionDistrictRoute: WikiRegionRegionDistrictRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

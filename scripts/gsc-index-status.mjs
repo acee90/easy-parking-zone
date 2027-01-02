@@ -189,6 +189,7 @@ export async function runPool(items, concurrency, worker, onDone = () => {}) {
 export function classify(url) {
   const path = urlKey(url).replace(/^https?:\/\/[^/]+/, '') || '/'
   if (path === '/' || path === '/wiki/all' || path === '/near' || path === '/guides') return 'hub'
+  if (/^\/wiki\/region\/[^/]+\/[^/]+/.test(path)) return 'district'
   if (path.startsWith('/wiki/region/')) return 'hub'
   if (path.startsWith('/guides/')) return 'guide'
   if (path.startsWith('/near/')) return 'destination'

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ParkingVisitLinks } from '@/components/wiki/ParkingVisitLinks'
 import { VerifiedGuideLinks } from '@/components/wiki/VerifiedGuideLinks'
 import { EDITORIAL_GUIDES, GUIDE_INDEX_LASTMOD, guidePath } from '@/lib/editorial-guides'
+import { districtPath } from '@/lib/parking-regions'
 import { PARKING_VISIT_CHECKS } from '@/lib/parking-visit-checks'
 import { parseIdFromSlug } from '@/lib/slug'
 import { VERIFIED_PARKING_GUIDES } from '@/lib/verified-parking-guides'
@@ -16,7 +17,7 @@ vi.mock('./cache-json', () => ({
 
 const site = 'https://easy-parking.xyz'
 
-type LotRow = { id: string; name: string; updated_at: string | null }
+type LotRow = { id: string; name: string; updated_at: string | null; address?: string }
 
 function fakeDb(
   destinations: { slug: string; updated_at: string | null }[] | Error,
@@ -107,6 +108,23 @@ describe('단일 주차장 사이트맵', () => {
     )
     expect(body).toContain(`<loc>${site}${encodeURI('/wiki/AB-주차장-KA-1')}</loc>`)
     expect(body.split(`-${guide.id}</loc>`)).toHaveLength(2)
+  })
+
+  it('상세가 5곳 이상인 시군구 페이지만 싣는다', async () => {
+    const lots = (count: number, address: string, prefix: string) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `KA-${prefix}${i}`,
+        name: '공영주차장',
+        updated_at: null,
+        address,
+      }))
+    const db = fakeDb(
+      [],
+      [...lots(5, '부산광역시 중구 중앙동 1', '1'), ...lots(4, '대구 중구 동인동 1', '2')],
+    )
+    const body = await (await handleSitemap('/sitemap-pages.xml', 'GET', db)).text()
+    expect(body).toContain(`<loc>${site}${districtPath('부산', '중구')}</loc>`)
+    expect(body).not.toContain(districtPath('대구', '중구'))
   })
 
   it('상세 조회가 실패해도 나머지 주소로 응답한다', async () => {

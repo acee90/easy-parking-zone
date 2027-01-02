@@ -4,6 +4,8 @@ import { sql } from 'drizzle-orm'
 import { ChevronRight } from 'lucide-react'
 import { PopularDestinations } from '@/components/near/PopularDestinations'
 import { CuratedLotLinks } from '@/components/wiki/CuratedLotLinks'
+import { DistrictLinks } from '@/components/wiki/DistrictLinks'
+import { LotLinkList } from '@/components/wiki/LotLinkList'
 import { RankingSection } from '@/components/wiki/RankingSection'
 import { getDb } from '@/db'
 import { getRegionByLabel, type ParkingRegion } from '@/lib/parking-regions'
@@ -12,6 +14,8 @@ import { SITE_SEO_NAME } from '@/lib/site'
 import { sharedJson } from '@/server/cache-json'
 import { loadCuratedLotLinks } from '@/server/curated-lots'
 import { fetchDestinationIndex } from '@/server/destinations'
+import { countDistricts, loadIndexableLots } from '@/server/indexable-lots'
+import { fetchLotRows, toLotLinks } from '@/server/lot-links'
 import { curateLots } from '@/server/lot-name-quality'
 import { CONFIRMED_FREE_SQL } from '@/server/parking-price-sql'
 import {
@@ -59,7 +63,7 @@ const fetchRegionHub = createServerFn({ method: 'GET' })
     const region = getRegionByLabel(regionLabel)
     if (!region) throw notFound()
     // 캐시 없이 TTFB 중앙 1.46s 였다 (09-14, 17개). 순위·집계는 하루 한 번만 다시 계산한다
-    return sharedJson(`region-hub-v6/${encodeURIComponent(region.label)}`, 86400, () =>
+    return sharedJson(`region-hub-v7/${encodeURIComponent(region.label)}`, 86400, () =>
       loadRegionHub(region),
     )
   })
@@ -122,7 +126,7 @@ async function loadRegionHub(region: ParkingRegion) {
       ) as Promise<RegionStatsRow[]>)
     : null
 
-  const [statsRow, easyRows, freeRows, enrichedRows, destinationIndex, curatedLinks] =
+  const [statsRow, easyRows, freeRows, enrichedRows, destinationIndex, curatedLinks, indexable] =
     await Promise.all([
       statsQuery,
       easyQuery,
@@ -130,6 +134,7 @@ async function loadRegionHub(region: ParkingRegion) {
       enrichedQuery,
       fetchDestinationIndex(),
       loadCuratedLotLinks(),
+      loadIndexableLots((query) => db.all(sql.raw(query))),
     ])
   const stats: RegionStats | null =
     enrichedRows && computeRegionStats(enrichedRows, region.prefixes)
@@ -143,8 +148,15 @@ async function loadRegionHub(region: ParkingRegion) {
 
   const guides = curatedLinks.filter((lot) => lot.region === region.label)
 
+  // 세종처럼 주소에 시군구가 없는 곳은 시군구 페이지가 없어 여기서 바로 잇는다
+  const withoutDistrict = indexable
+    .filter((lot) => lot.region === region.label && !lot.district)
+    .map((lot) => lot.id)
+
   return {
     label: region.label,
+    districts: countDistricts(indexable, region.label),
+    directLots: toLotLinks(await fetchLotRows(withoutDistrict)),
     destinations,
     guides,
     lotCount: Number(statsRow?.lot_count ?? 0),
@@ -186,8 +198,18 @@ export const Route = createFileRoute('/wiki/region/$region')({
 })
 
 function RegionHubPage() {
-  const { label, lotCount, reviewCount, destinations, guides, stats, easy, free } =
-    Route.useLoaderData()
+  const {
+    label,
+    lotCount,
+    reviewCount,
+    districts,
+    directLots,
+    destinations,
+    guides,
+    stats,
+    easy,
+    free,
+  } = Route.useLoaderData()
   // head links가 SSR 직렬화되지 않아 canonical은 React 19 metadata hoisting으로 렌더.
   const canonicalUrl = buildRegionCanonical(label)
 
@@ -257,6 +279,7 @@ function RegionHubPage() {
           lots={guides}
           className="rounded-[10px] bg-white px-5 py-5"
         />
+        <DistrictLinks title={`${label} 시군구별 주차장`} region={label} districts={districts} />
         <PopularDestinations region={label} destinations={destinations} />
         {stats && <RegionStatsSection label={label} stats={stats} />}
 
@@ -274,6 +297,15 @@ function RegionHubPage() {
             lots={free}
           />
         </div>
+
+        {directLots.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="px-1 text-xl font-bold">
+              {label} {districts.length > 0 ? '그 밖의 주차장' : '주차장 목록'}
+            </h2>
+            <LotLinkList lots={directLots} />
+          </section>
+        )}
       </div>
     </div>
   )

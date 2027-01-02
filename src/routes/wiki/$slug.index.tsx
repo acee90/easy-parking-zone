@@ -20,8 +20,9 @@ import {
   buildParkingLotJsonLd,
   getParkingCanonicalUrl,
 } from '@/lib/parking-jsonld'
-import { getRegionForAddress } from '@/lib/parking-regions'
+import { getDistrictForAddress, getRegionForAddress } from '@/lib/parking-regions'
 import { getParkingVisitCheck } from '@/lib/parking-visit-checks'
+import { shouldIndexParkingDetail } from '@/lib/seo-indexing'
 import { makeParkingSlug } from '@/lib/slug'
 import { getStoredDifficultyNotes } from '@/lib/stored-difficulty-notes'
 import { getVerifiedParkingGuide } from '@/lib/verified-parking-guides'
@@ -65,7 +66,11 @@ function WikiDetail() {
   )
   const faqJsonLd = buildParkingFaqJsonLd(seoLot, relatedLots)
   const region = getRegionForAddress(lot.address)
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd(lot, region)
+  // 시군구 페이지는 색인 대상 상세만 모은다. 대상이 아닌 곳은 그 페이지가 없을 수 있어 잇지 않는다.
+  const district = shouldIndexParkingDetail(seoLot, tabCounts)
+    ? (getDistrictForAddress(lot.address)?.district ?? null)
+    : null
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(lot, region, district)
   const alternativeTip = verifiedGuide ? undefined : lot.aiTipAlternative
   const savedNotes: SavedNote[] = verifiedGuide
     ? []
@@ -126,6 +131,18 @@ function WikiDetail() {
                     className="inline-flex min-h-11 shrink-0 items-center transition-colors hover:text-foreground hover:underline"
                   >
                     {region.label} 주차장
+                  </Link>
+                </>
+              )}
+              {region && district && (
+                <>
+                  <ChevronRight className="size-3 shrink-0" />
+                  <Link
+                    to="/wiki/region/$region/$district"
+                    params={{ region: region.label, district }}
+                    className="inline-flex min-h-11 shrink-0 items-center transition-colors hover:text-foreground hover:underline"
+                  >
+                    {district}
                   </Link>
                 </>
               )}
