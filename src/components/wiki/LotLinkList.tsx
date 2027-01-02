@@ -6,13 +6,11 @@ import { makeParkingSlug } from '@/lib/slug'
 export interface LotLink {
   id: string
   name: string
-  address: string
-  /** '노외 · 98면'처럼 아는 값만 이은 문구 */
+  /** '대치동 78-25 · 노외 · 98면'처럼 아는 값만 이은 문구 */
   facts: string
   /** 1시간 요금(원). 계산할 수 없으면 null 이고, 싼 순에서 뒤로 간다 */
   fee: number | null
   feeText: string
-  feeDetail?: string
   /** 무료라고 확인된 곳 */
   free: boolean
   /** 무료로 표기됐지만 이용 조건을 모르는 곳 */
@@ -110,10 +108,7 @@ export function LotLinkList({ viewKey, lots }: { viewKey: string; lots: LotLink[
                   </span>
                 )}
               </span>
-              <span className="text-[14px] text-ink-2">{lot.address}</span>
-              <span className="text-[13px] tabular-nums text-muted-foreground">
-                {[lot.facts, lot.feeDetail].filter(Boolean).join(' · ')}
-              </span>
+              <span className="text-[14px] tabular-nums text-ink-2">{lot.facts}</span>
             </Link>
           </li>
         ))}
@@ -128,7 +123,7 @@ export function LotLinkList({ viewKey, lots }: { viewKey: string; lots: LotLink[
         </button>
       )}
       <p className="m-0 text-[13px] leading-[1.6] text-muted-foreground">
-        금액은 할인 전 1시간 요금입니다. 요금은 바뀔 수 있으니 현장 안내를 확인하세요.
+        할인 전 요금입니다. 바뀔 수 있으니 현장 안내를 확인하세요.
         {unconfirmedCount > 0 &&
           ` 「무료 표기」 ${unconfirmedCount}곳은 이용객 전용이거나 요금이 빠졌을 수 있습니다.`}
       </p>

@@ -63,7 +63,7 @@ const fetchRegionHub = createServerFn({ method: 'GET' })
     const region = getRegionByLabel(regionLabel)
     if (!region) throw notFound()
     // 캐시 없이 TTFB 중앙 1.46s 였다 (09-14, 17개). 순위·집계는 하루 한 번만 다시 계산한다
-    return sharedJson(`region-hub-v7/${encodeURIComponent(region.label)}`, 86400, () =>
+    return sharedJson(`region-hub-v8/${encodeURIComponent(region.label)}`, 86400, () =>
       loadRegionHub(region),
     )
   })
