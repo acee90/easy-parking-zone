@@ -29,16 +29,13 @@ const fetchDistrict = createServerFn({ method: 'GET' })
       .map((lot) => lot.id)
     if (ids.length === 0) throw notFound()
     const rows = await fetchLotRows(ids)
-    const { feeMedian, feeCount, hours24, hoursKnown } = computeRegionStats(
-      rows as unknown as RegionStatsRow[],
-      region.prefixes,
-    )
+    const { feeMedian } = computeRegionStats(rows as unknown as RegionStatsRow[], region.prefixes)
     return {
       region: region.label,
       district: data.district,
       lots: toLotLinks(rows),
       indexable: rows.length >= MIN_DISTRICT_LOTS,
-      stats: { feeMedian, feeCount, hours24, hoursKnown },
+      feeMedian,
       siblings: countDistricts(all, region.label).filter(({ name }) => name !== data.district),
     }
   })
@@ -73,7 +70,7 @@ export const Route = createFileRoute('/wiki/region/$region_/$district')({
 })
 
 function DistrictPage() {
-  const { region, district, lots, stats, siblings } = Route.useLoaderData()
+  const { region, district, lots, feeMedian, siblings } = Route.useLoaderData()
   const canonicalUrl = `${SITE_BASE}${districtPath(region, district)}`
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -120,21 +117,19 @@ function DistrictPage() {
           <h1 className="text-2xl font-bold leading-tight tracking-tight md:text-3xl">
             {region} {district} 주차장
           </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            후기나 요금·운영시간 정보가 있는 주차장 {lots.length.toLocaleString()}곳입니다.
-            {stats.feeMedian !== null &&
-              ` 1시간 요금을 계산할 수 있는 유료 주차장 ${stats.feeCount.toLocaleString()}곳의 중앙값은 ${stats.feeMedian.toLocaleString()}원입니다.`}
-            {stats.hours24 > 0 &&
-              ` 평일 운영시간이 확인된 ${stats.hoursKnown.toLocaleString()}곳 중 ${stats.hours24.toLocaleString()}곳이 24시간 운영합니다.`}
-          </p>
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            {district}의 모든 주차장은 아닙니다. 찾는 곳이 없으면{' '}
+          <p className="max-w-2xl text-[15px] leading-relaxed text-ink-2">
+            {district} 전체가 아니라 요금·운영시간이나 후기 정보가 있는{' '}
+            {lots.length.toLocaleString()}
+            곳입니다.
+            {feeMedian !== null &&
+              ` 유료 주차장의 1시간 요금 중간값은 ${feeMedian.toLocaleString()}원입니다.`}{' '}
+            여기에 없는 주차장은{' '}
             <button
               type="button"
               onClick={openSearch}
-              className="cursor-pointer font-semibold text-primary underline-offset-2 hover:underline"
+              className="cursor-pointer font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              이름이나 주소로 검색
+              검색
             </button>
             해 보세요.
           </p>

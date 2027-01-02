@@ -14,7 +14,6 @@ vi.mock('@tanstack/react-router', () => ({
 const lot = (id: string, fee: number | null, free = false): LotLink => ({
   id,
   name: `주차장${id}`,
-  address: '서울 강남구',
   facts: '노외 · 10면',
   fee,
   feeText: fee === null ? '요금 정보 없음' : `${fee}원`,

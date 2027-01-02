@@ -3,6 +3,7 @@ import type { LotLink } from '@/components/wiki/LotLinkList'
 import { getDb } from '@/db'
 import { isConfirmedFree, isUnconfirmedFree } from '@/lib/free-parking'
 import { hourlyFee } from '@/lib/near/hourly-fee'
+import { addressWithinArea } from '@/lib/parking-regions'
 import { type ParkingLotRow, rowToParkingLot } from './transforms'
 
 /** id로 주차장을 읽는다. 기본키 조회라 읽는 행은 id 수만큼이다. */
@@ -24,13 +25,17 @@ export function toLotLinks(rows: readonly ParkingLotRow[]): LotLink[] {
     return {
       id: lot.id,
       name: lot.name,
-      address: lot.address,
-      facts: [lot.type, lot.totalSpaces > 0 && `${lot.totalSpaces.toLocaleString()}면`]
+      facts: [
+        addressWithinArea(lot.address),
+        lot.type,
+        lot.totalSpaces > 0 && `${lot.totalSpaces.toLocaleString()}면`,
+        // 1시간 요금이 있으면 산식은 상세페이지에서 본다. 값이 없을 때만 이유를 적는다
+        fee === null && detail,
+      ]
         .filter(Boolean)
         .join(' · '),
       fee,
       feeText: text,
-      feeDetail: detail,
       free: isConfirmedFree(lot),
       unconfirmedFree: isUnconfirmedFree(lot),
     }

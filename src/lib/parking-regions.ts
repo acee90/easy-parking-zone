@@ -93,3 +93,11 @@ export function shortLocality(address: string | null | undefined): string {
   if (/[가-힣\d](읍|면|동|리|가|로|길)$/.test(tokens[0] ?? '')) parts.push(tokens[0])
   return parts.join(' ')
 }
+
+/** 지역·시군구 목록에서 제목과 겹치는 앞부분을 뺀 주소. '서울 강남구 대치동 78-25' → '대치동 78-25' */
+export function addressWithinArea(address: string): string {
+  const district = getDistrictForAddress(address)?.district
+  const start = district ? address.indexOf(` ${district}`) + district.length + 1 : 0
+  const rest = district ? address.slice(start) : address.replace(/^\S+/, '')
+  return rest.trim() || address
+}
