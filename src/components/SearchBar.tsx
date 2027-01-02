@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { getDifficultyIcon, getEvidencedScore } from '@/lib/geo-utils'
+import { OPEN_SEARCH_EVENT } from '@/lib/open-search'
 import { makeParkingSlug } from '@/lib/slug'
 import { searchDestinations } from '@/server/destinations'
 import { searchParkingLots } from '@/server/parking'
@@ -190,6 +191,12 @@ export function SearchBar() {
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [search])
+
+  useEffect(() => {
+    const open = () => setDialogOpen(true)
+    window.addEventListener(OPEN_SEARCH_EVENT, open)
+    return () => window.removeEventListener(OPEN_SEARCH_EVENT, open)
+  }, [])
 
   // Dialog 열릴 때 input에 포커스
   useEffect(() => {

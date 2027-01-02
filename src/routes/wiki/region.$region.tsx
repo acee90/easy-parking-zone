@@ -303,7 +303,7 @@ function RegionHubPage() {
             <h2 className="px-1 text-xl font-bold">
               {label} {districts.length > 0 ? '그 밖의 주차장' : '주차장 목록'}
             </h2>
-            <LotLinkList lots={directLots} />
+            <LotLinkList key={label} viewKey={label} lots={directLots} />
           </section>
         )}
       </div>

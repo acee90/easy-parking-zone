@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { DistrictLinks } from '@/components/wiki/DistrictLinks'
 import { LotLinkList } from '@/components/wiki/LotLinkList'
 import { getDb } from '@/db'
+import { openSearch } from '@/lib/open-search'
 import { districtPath, getRegionByLabel } from '@/lib/parking-regions'
 import { SITE_SEO_NAME } from '@/lib/site'
 import { countDistricts, loadIndexableLots, MIN_DISTRICT_LOTS } from '@/server/indexable-lots'
@@ -28,7 +29,7 @@ const fetchDistrict = createServerFn({ method: 'GET' })
       .map((lot) => lot.id)
     if (ids.length === 0) throw notFound()
     const rows = await fetchLotRows(ids)
-    const { free, feeMedian, feeCount, hours24, hoursKnown } = computeRegionStats(
+    const { feeMedian, feeCount, hours24, hoursKnown } = computeRegionStats(
       rows as unknown as RegionStatsRow[],
       region.prefixes,
     )
@@ -37,7 +38,7 @@ const fetchDistrict = createServerFn({ method: 'GET' })
       district: data.district,
       lots: toLotLinks(rows),
       indexable: rows.length >= MIN_DISTRICT_LOTS,
-      stats: { free, feeMedian, feeCount, hours24, hoursKnown },
+      stats: { feeMedian, feeCount, hours24, hoursKnown },
       siblings: countDistricts(all, region.label).filter(({ name }) => name !== data.district),
     }
   })
@@ -120,16 +121,25 @@ function DistrictPage() {
             {region} {district} 주차장
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            후기나 요금·운영시간 정보가 있는 주차장 {lots.length.toLocaleString()}곳을 주차면이 많은
-            순서로 모았습니다.
-            {stats.free > 0 && ` 무료로 표기된 곳은 ${stats.free.toLocaleString()}곳입니다.`}
+            후기나 요금·운영시간 정보가 있는 주차장 {lots.length.toLocaleString()}곳입니다.
             {stats.feeMedian !== null &&
               ` 1시간 요금을 계산할 수 있는 유료 주차장 ${stats.feeCount.toLocaleString()}곳의 중앙값은 ${stats.feeMedian.toLocaleString()}원입니다.`}
             {stats.hours24 > 0 &&
               ` 평일 운영시간이 확인된 ${stats.hoursKnown.toLocaleString()}곳 중 ${stats.hours24.toLocaleString()}곳이 24시간 운영합니다.`}
           </p>
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            {district}의 모든 주차장은 아닙니다. 찾는 곳이 없으면{' '}
+            <button
+              type="button"
+              onClick={openSearch}
+              className="cursor-pointer font-semibold text-primary underline-offset-2 hover:underline"
+            >
+              이름이나 주소로 검색
+            </button>
+            해 보세요.
+          </p>
         </section>
-        <LotLinkList lots={lots} />
+        <LotLinkList key={`${region}/${district}`} viewKey={`${region}/${district}`} lots={lots} />
         <DistrictLinks title={`${region} 다른 지역 주차장`} region={region} districts={siblings} />
       </div>
     </div>

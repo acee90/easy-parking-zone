@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm'
 import type { LotLink } from '@/components/wiki/LotLinkList'
 import { getDb } from '@/db'
-import { formatLotPricing } from '@/lib/free-parking'
+import { isConfirmedFree, isUnconfirmedFree } from '@/lib/free-parking'
+import { hourlyFee } from '@/lib/near/hourly-fee'
 import { type ParkingLotRow, rowToParkingLot } from './transforms'
 
 /** id로 주차장을 읽는다. 기본키 조회라 읽는 행은 id 수만큼이다. */
@@ -19,18 +20,19 @@ export async function fetchLotRows(ids: readonly string[]): Promise<ParkingLotRo
 export function toLotLinks(rows: readonly ParkingLotRow[]): LotLink[] {
   return rows.map((row) => {
     const lot = rowToParkingLot(row)
-    const pricing = formatLotPricing(lot)
+    const { fee, text, detail } = hourlyFee(lot)
     return {
       id: lot.id,
       name: lot.name,
       address: lot.address,
-      facts: [
-        lot.type,
-        lot.totalSpaces > 0 && `${lot.totalSpaces.toLocaleString()}면`,
-        !pricing.isUnknown && pricing.primary,
-      ]
+      facts: [lot.type, lot.totalSpaces > 0 && `${lot.totalSpaces.toLocaleString()}면`]
         .filter(Boolean)
         .join(' · '),
+      fee,
+      feeText: text,
+      feeDetail: detail,
+      free: isConfirmedFree(lot),
+      unconfirmedFree: isUnconfirmedFree(lot),
     }
   })
 }
