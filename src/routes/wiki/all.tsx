@@ -37,7 +37,10 @@ function buildAllLotsTitle(page: number): string {
   return `${page > 1 ? `${base} (${page}페이지)` : base} | 쉬운주차장`
 }
 
-const ALL_LOTS_DESCRIPTION = '전국 주차장의 요금·운영시간·주차 난이도를 한 곳에서 비교하세요.'
+function buildAllLotsDescription(page: number): string {
+  const base = '전국 주차장의 요금·운영시간·주차 난이도를 한 곳에서 비교하세요.'
+  return page > 1 ? `${base} 전체 목록 ${page}페이지입니다.` : base
+}
 
 const fetchAllLots = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.object({ page: z.number().int().min(1) }).parse(data))
@@ -95,6 +98,7 @@ export const Route = createFileRoute('/wiki/all')({
   head: ({ loaderData }) => {
     const page = loaderData?.page ?? 1
     const title = buildAllLotsTitle(page)
+    const description = buildAllLotsDescription(page)
     // 전체 목록 1페이지만 색인. 2페이지 이상은 thin 중복 방지로 noindex.
     // follow는 유지해 상세 페이지 링크는 계속 크롤되게 한다.
     const robots =
@@ -104,10 +108,10 @@ export const Route = createFileRoute('/wiki/all')({
     return {
       meta: [
         { title },
-        { name: 'description', content: ALL_LOTS_DESCRIPTION },
+        { name: 'description', content: description },
         { name: 'robots', content: robots },
         { property: 'og:title', content: title },
-        { property: 'og:description', content: ALL_LOTS_DESCRIPTION },
+        { property: 'og:description', content: description },
         { property: 'og:type', content: 'website' },
         { property: 'og:url', content: buildAllLotsCanonical(page) },
       ],

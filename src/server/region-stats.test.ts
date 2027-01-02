@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { computeRegionStats, districtOf, type RegionStatsRow } from './region-stats'
+import { districtOf } from '@/lib/parking-regions'
+import { computeRegionStats, type RegionStatsRow } from './region-stats'
 
 const base: RegionStatsRow = {
   type: '노외',
@@ -19,6 +20,7 @@ describe('districtOf', () => {
   it('주소 두 번째 토큰이 시·군·구면 그 이름', () => {
     expect(districtOf('대전광역시 서구 둔산동 1', ['대전'])).toBe('서구')
     expect(districtOf('경기 성남시 분당구 1', ['경기'])).toBe('성남시')
+    expect(districtOf('부산 부산진구 부전동 1', ['부산'])).toBe('부산진구')
   })
 
   it('광역명이 다시 나오거나 시·군·구가 아니면 null', () => {

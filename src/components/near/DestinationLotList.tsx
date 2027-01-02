@@ -1,8 +1,9 @@
 import { useHydrated, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { DestinationLotRow } from '@/components/near/DestinationLotRow'
 import { DestinationMap } from '@/components/near/DestinationMap'
+import { FilterChip } from '@/components/ui/filter-chip'
 import { isConfirmedFree, isUnconfirmedFree, usageRestriction } from '@/lib/free-parking'
 import { getEvidencedScore } from '@/lib/geo-utils'
 import { hourlyFee, isStreetParking } from '@/lib/near/hourly-fee'
@@ -61,29 +62,6 @@ export function sortLots(lots: DestinationLot[], key: SortKey): DestinationLot[]
     const sb = getEvidencedScore(b.lot.difficulty)
     return easyGroup(sa) - easyGroup(sb) || (sb ?? 0) - (sa ?? 0) || byDistance(a, b)
   })
-}
-
-function Chip({
-  pressed,
-  onClick,
-  children,
-}: {
-  pressed: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={`min-h-11 cursor-pointer rounded-full px-3.5 text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        pressed ? 'bg-ink text-white' : 'bg-zinc-100 text-ink-2 hover:text-ink'
-      }`}
-    >
-      {children}
-    </button>
-  )
 }
 
 /** 지도에서 고른 주차장. 방문 기록에 한 칸을 쌓아 뒤로가기가 페이지 대신 요약을 닫게 한다 */
@@ -192,22 +170,26 @@ export function DestinationLotList({
 
       <div className="flex flex-wrap gap-1.5">
         {SORTS.filter((s) => s.key !== 'easy' || anyScore).map((s) => (
-          <Chip key={s.key} pressed={sort === s.key} onClick={() => updateView({ sort: s.key })}>
+          <FilterChip
+            key={s.key}
+            pressed={sort === s.key}
+            onClick={() => updateView({ sort: s.key })}
+          >
             {s.label}
-          </Chip>
+          </FilterChip>
         ))}
         {streetCount > 0 && streetCount < lots.length && (
-          <Chip
+          <FilterChip
             pressed={offStreetOnly}
             onClick={() => updateView({ offStreetOnly: !offStreetOnly })}
           >
             노상 제외
-          </Chip>
+          </FilterChip>
         )}
         {freeCount > 0 && (
-          <Chip pressed={freeOnly} onClick={() => updateView({ freeOnly: !freeOnly })}>
+          <FilterChip pressed={freeOnly} onClick={() => updateView({ freeOnly: !freeOnly })}>
             무료 {freeCount}곳
-          </Chip>
+          </FilterChip>
         )}
       </div>
 

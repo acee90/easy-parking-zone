@@ -1,18 +1,19 @@
 import { EDITORIAL_GUIDES, GUIDE_INDEX_LASTMOD, guidePath } from '@/lib/editorial-guides'
-import { PARKING_REGIONS } from '@/lib/parking-regions'
+import { districtPath, PARKING_REGIONS } from '@/lib/parking-regions'
 import { PARKING_VISIT_CHECKS } from '@/lib/parking-visit-checks'
 import { parkingPath } from '@/lib/slug'
 import { VERIFIED_PARKING_GUIDES } from '@/lib/verified-parking-guides'
-import { sharedJson } from './cache-json'
-import { SITEMAP_LOT_SQL } from './indexable-lot'
+import { countDistricts, loadIndexableLots, MIN_DISTRICT_LOTS } from './indexable-lots'
 
 const SITE = 'https://easy-parking.xyz'
 // Search Console에서 /sitemap.xml이 대기(isPending) 상태로 묶여 /sitemap-pages.xml을 기본 사이트맵으로
 // 알린다(robots.txt 및 구형 301 대상). /sitemap.xml도 호환성을 위해 같은 본문을 응답한다.
 const SERVED = new Set(['/sitemap.xml', '/sitemap-pages.xml'])
 const LEGACY = /^\/sitemap-(?:index|parking|priority|static|near|test|[0-4])\.xml$/
-// 홈, 목록, 지역 허브는 확인된 변경일이다. 사이트맵 제출일이나 빌드일로 올리지 않는다.
+// 홈과 목록은 확인된 변경일이다. 사이트맵 제출일이나 빌드일로 올리지 않는다.
 const HUB_LASTMOD = '2026-12-09'
+// 지역 허브에 시군구별 목록을 잇고 시군구 페이지를 만든 날
+const REGION_LASTMOD = '2027-01-02'
 
 type Entry = { path: string; lastmod: string }
 
@@ -24,7 +25,7 @@ const hubs: Entry[] = [
   { path: '/guides', lastmod: GUIDE_INDEX_LASTMOD },
   ...PARKING_REGIONS.map(({ label }) => ({
     path: `/wiki/region/${encodeURIComponent(label)}`,
-    lastmod: HUB_LASTMOD,
+    lastmod: REGION_LASTMOD,
   })),
 ]
 
@@ -64,27 +65,28 @@ async function destinationEntries(db: D1Database | undefined): Promise<Entry[]> 
   }
 }
 
-// 색인을 허용한 나머지 상세. 전체 주차장을 훑으므로 결과를 모든 지점이 하루 동안 공유한다.
+// 색인을 허용한 나머지 상세와 그 상세를 모은 시군구 페이지. 조회가 실패하면 둘 다 빠진다.
 async function indexableLotEntries(db: D1Database | undefined): Promise<Entry[]> {
   if (!db) return []
   try {
-    const rows = await sharedJson('sitemap-lots-v1', 86400, async () => {
-      const { results } = await db
-        .prepare(
-          `SELECT p.id, p.name, substr(p.updated_at, 1, 10) AS updated_at
-           FROM parking_lots p LEFT JOIN parking_lot_stats s ON s.parking_lot_id = p.id
-           WHERE ${SITEMAP_LOT_SQL} ORDER BY p.id`,
-        )
-        .all<{ id: string; name: string; updated_at: string | null }>()
-      return results
-    })
+    const rows = await loadIndexableLots(
+      async (query) => (await db.prepare(query).all()).results as never,
+    )
     const listed = new Set([...VERIFIED_PARKING_GUIDES, ...PARKING_VISIT_CHECKS].map((l) => l.id))
-    return rows
-      .filter(({ id }) => !listed.has(id))
-      .map(({ id, name, updated_at }) => ({
-        path: parkingPath({ id, name: name.replaceAll('&amp;', '&') }),
-        lastmod: date(updated_at),
-      }))
+    const districts = PARKING_REGIONS.flatMap(({ label }) =>
+      countDistricts(rows, label)
+        .filter(({ count }) => count >= MIN_DISTRICT_LOTS)
+        .map(({ name }) => ({ path: districtPath(label, name), lastmod: REGION_LASTMOD })),
+    )
+    return [
+      ...districts,
+      ...rows
+        .filter(({ id }) => !listed.has(id))
+        .map(({ id, name, updated_at }) => ({
+          path: parkingPath({ id, name }),
+          lastmod: date(updated_at),
+        })),
+    ]
   } catch (error) {
     console.error('[sitemap] lot query failed', error)
     return []

@@ -57,7 +57,7 @@ describe('검색 의도 타이틀 및 JSON-LD 이미지', () => {
 
   it('주차장 상세 타이틀이 공식 안내·방문 확인·무료·일반을 구분한다', () => {
     expect(buildParkingDetailTitle(baseLot)).toBe(
-      '테스트 주차장 요금·운영시간·주차 난이도 (2026) | 쉬운주차장',
+      '테스트 주차장 (서울 성동구 성수동) 요금·운영시간·주차 난이도 (2026) | 쉬운주차장',
     )
     expect(
       buildParkingDetailTitle({
@@ -65,7 +65,7 @@ describe('검색 의도 타이틀 및 JSON-LD 이미지', () => {
         id: '152-1-000001',
         pricing: { isFree: true, baseTime: 0, baseFee: 0, extraTime: 0, extraFee: 0 },
       }),
-    ).toBe('테스트 주차장 무료 주차·운영시간·난이도 (2026) | 쉬운주차장')
+    ).toBe('테스트 주차장 (서울 성동구 성수동) 무료 주차·운영시간·난이도 (2026) | 쉬운주차장')
     // 지도 서비스의 무료 표기는 조건을 몰라 제목에서 무료라고 하지 않는다
     expect(
       buildParkingDetailTitle({
@@ -73,7 +73,11 @@ describe('검색 의도 타이틀 및 JSON-LD 이미지', () => {
         id: 'KA-1',
         pricing: { isFree: true, baseTime: 0, baseFee: 0, extraTime: 0, extraFee: 0 },
       }),
-    ).toBe('테스트 주차장 요금·운영시간·주차 난이도 (2026) | 쉬운주차장')
+    ).toBe('테스트 주차장 (서울 성동구 성수동) 요금·운영시간·주차 난이도 (2026) | 쉬운주차장')
+    // 이름에 이미 있는 지역은 되풀이하지 않는다
+    expect(buildParkingDetailTitle({ ...baseLot, name: '성동구 성수동 공영주차장' })).toBe(
+      '성동구 성수동 공영주차장 (서울) 요금·운영시간·주차 난이도 (2026) | 쉬운주차장',
+    )
     expect(buildParkingDetailTitle(baseLot, { visitCheck: { topic: '나선형 진입로' } })).toBe(
       '테스트 주차장 요금·운영시간 · 나선형 진입로 (2026) | 쉬운주차장',
     )

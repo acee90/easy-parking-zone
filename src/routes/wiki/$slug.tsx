@@ -3,7 +3,7 @@ import { isUnconfirmedFree } from '@/lib/free-parking'
 import { getEvidencedScore, MIN_BADGE_REVIEWS } from '@/lib/geo-utils'
 import { DEFAULT_FIELD_SOURCES, stripUnverifiedEdits } from '@/lib/lot-field-groups'
 import { getParkingOgImageUrl } from '@/lib/og-image'
-import { formatPricing } from '@/lib/parking-display'
+import { formatPricing, formatTotalSpaces } from '@/lib/parking-display'
 import { buildParkingDetailTitle, getParkingCanonicalUrl } from '@/lib/parking-jsonld'
 import { getParkingVisitCheck } from '@/lib/parking-visit-checks'
 import { shouldIndexParkingDetail } from '@/lib/seo-indexing'
@@ -101,7 +101,11 @@ export const Route = createFileRoute('/wiki/$slug')({
     // 리뷰 한두 건으로 만든 점수는 화면에서도 앞세우지 않는다
     const score =
       (tabCounts?.realReviews ?? 0) >= MIN_BADGE_REVIEWS ? getEvidencedScore(lot.difficulty) : null
-    const facts = [score !== null ? `쉬움 점수 ${score.toFixed(1)}` : null, pricingDesc]
+    const facts = [
+      score !== null ? `쉬움 점수 ${score.toFixed(1)}` : null,
+      pricingDesc,
+      formatTotalSpaces(lot.totalSpaces),
+    ]
       .filter((v) => v !== null)
       .join(', ')
     const curationPrefix =

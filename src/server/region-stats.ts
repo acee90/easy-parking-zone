@@ -6,6 +6,7 @@
  */
 import { is24HourRange, isUnsetTimeRange } from '@/lib/parking-display'
 import { estimateFee, isAllDayFree } from '@/lib/parking-fee'
+import { districtOf } from '@/lib/parking-regions'
 import type { ParkingLot } from '@/types/parking'
 
 /** 처치 그룹 — `PARKING_REGIONS` 순서에서 짝수 번째. 결과를 보고 바꾸지 않는다 */
@@ -82,14 +83,6 @@ function paidHourFee(row: RegionStatsRow): number | null {
   } as ParkingLot['pricing']
   const fee = estimateFee(pricing, 60)
   return fee !== null && fee > 0 ? fee : null
-}
-
-/** '서울특별시 강남구 …' → 강남구. 허브의 구·시·군 분류 SQL 과 같은 규칙(주소 두 번째 토큰) */
-export function districtOf(address: string | null, prefixes: readonly string[]): string | null {
-  const token = address?.trim().split(/\s+/)[1]
-  if (!token || !/[시군구]$/.test(token)) return null
-  if (prefixes.some((prefix) => token.startsWith(prefix))) return null
-  return token
 }
 
 export function computeRegionStats(

@@ -2,7 +2,7 @@ import { generateFaqItems } from '@/lib/faq-generator'
 import { isConfirmedFree, isUnconfirmedFree } from '@/lib/free-parking'
 import { getParkingOgImageUrl } from '@/lib/og-image'
 import { isUnsetTimeRange, pricingLabel } from '@/lib/parking-display'
-import type { ParkingRegion } from '@/lib/parking-regions'
+import { districtPath, type ParkingRegion, shortLocality } from '@/lib/parking-regions'
 import { parkingPath } from '@/lib/slug'
 import { getVerifiedParkingGuide, type VerifiedParkingGuide } from '@/lib/verified-parking-guides'
 import type { ParkingLot } from '@/types/parking'
@@ -10,7 +10,7 @@ import type { ParkingLot } from '@/types/parking'
 const SITE_URL = 'https://easy-parking.xyz'
 
 export function buildParkingDetailTitle(
-  lot: Pick<ParkingLot, 'id' | 'type' | 'name' | 'pricing'>,
+  lot: Pick<ParkingLot, 'id' | 'type' | 'name' | 'pricing' | 'address'>,
   options: { guide?: VerifiedParkingGuide; visitCheck?: { topic: string } } = {},
 ): string {
   const { guide, visitCheck } = options
@@ -22,9 +22,15 @@ export function buildParkingDetailTitle(
   if (visitCheck) {
     return `${lot.name} 요금·운영시간 · ${visitCheck.topic} (2026) | 쉬운주차장`
   }
+  // '현대주차장'처럼 이름이 같은 곳이 많아 위치로 구분한다. 이름에 이미 있는 말은 뺀다.
+  const locality = shortLocality(lot.address)
+    .split(' ')
+    .filter((part) => part && !lot.name.includes(part))
+    .join(' ')
+  const name = locality ? `${lot.name} (${locality})` : lot.name
   return isConfirmedFree(lot)
-    ? `${lot.name} 무료 주차·운영시간·난이도 (2026) | 쉬운주차장`
-    : `${lot.name} 요금·운영시간·주차 난이도 (2026) | 쉬운주차장`
+    ? `${name} 무료 주차·운영시간·난이도 (2026) | 쉬운주차장`
+    : `${name} 요금·운영시간·주차 난이도 (2026) | 쉬운주차장`
 }
 
 /**
@@ -153,10 +159,14 @@ export function getParkingCanonicalUrl(lot: ParkingLot): string {
 
 /**
  * 상세 페이지 breadcrumb 구조화데이터: 둘러보기 › {지역} 주차장 › {상세}.
- * region이 null이면 지역 단계를 생략한다.
+ * region이 null이면 지역 단계를, district가 null이면 시군구 단계를 생략한다.
  * 지역 단계는 지역 허브(/wiki/region/<label>)를 가리킨다 — region.$region.tsx의 canonical과 일치.
  */
-export function buildBreadcrumbJsonLd(lot: ParkingLot, region: ParkingRegion | null) {
+export function buildBreadcrumbJsonLd(
+  lot: ParkingLot,
+  region: ParkingRegion | null,
+  district: string | null = null,
+) {
   const items: Array<{ name: string; url: string }> = [
     { name: '주차장 둘러보기', url: `${SITE_URL}/wiki` },
   ]
@@ -165,6 +175,12 @@ export function buildBreadcrumbJsonLd(lot: ParkingLot, region: ParkingRegion | n
       name: `${region.label} 주차장`,
       url: `${SITE_URL}/wiki/region/${encodeURIComponent(region.label)}`,
     })
+    if (district) {
+      items.push({
+        name: `${district} 주차장`,
+        url: `${SITE_URL}${districtPath(region.label, district)}`,
+      })
+    }
   }
   items.push({ name: lot.name, url: getParkingCanonicalUrl(lot) })
 
